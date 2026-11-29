@@ -17,6 +17,7 @@ nehlásí.
 ```
 sablona-pocasi/
 ├── index.html
+├── server.py                  statický server + SQLite API
 ├── README.md
 ├── SPEC.md                    (tento soubor)
 ├── assets/
@@ -91,7 +92,7 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
     - `<p id="history-count-<id>">` — viditelný pokyn, že karta otevře graf
     - Karta je klávesnicí ovladatelná (`role="button"`, `tabindex="0"`) a otevírá `#history-dialog`.
     - Nejsou-li aktuální data, karta má navíc třídu `metric-card--unavailable`.
-  - `#history-dialog` — přístupný nativní dialog s SVG grafem, souhrnem min/max a popisem omezení lokální historie.
+  - `#history-dialog` — přístupný nativní dialog s SVG grafem, souhrnem min/max a informací o sdílené serverové historii.
 - Žádný footer; stránka ukazuje data, min/max a grafy.
 
 ## Kontrakty JS (ES moduly, bez závislostí)
@@ -101,6 +102,7 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
   export const CONFIG = {
     endpointUrl: null,                        // URL reálné stanice; null ⇒ DEMO
     demoDataUrl: './data/demo-reading.json',  // ukázková data
+    historyApiUrl: '/api/readings',            // sdílené serverové API
     refreshIntervalMs: 60_000,
     requestTimeoutMs: 5_000,
     stationName: 'Moje meteostanice',
@@ -124,13 +126,15 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
 - `icons.js`: `export function metricIconSvg(metricId)` — vrací inline SVG
   string pro danou metriku (žádné externí soubory, pro neznámé id univerzální
   ikona).
-- `history-store.js`: hodinový archiv v `localStorage`, jeden vzorek na hodinu,
-  automatické odstranění starších než 24 hodin; bezpečné selhání, pokud úložiště
-  není dostupné. Data jsou pouze v aktuálním prohlížeči.
+- `history-store.js`: klient API pro POST aktuálního čtení a GET hodinové
+  historie ze serveru; neukládá data do `localStorage`.
+- `server.py`: standardní knihovnou Pythonu obsluhuje statické soubory i
+  `/api/readings`; SQLite deduplikuje vzorky po hodinách podle `station_id` a
+  vrací posledních 24 hodin všem zařízením připojeným ke stejnému serveru.
 - `app.js`: inicializace provideru dle `CONFIG.endpointUrl` (null ⇒ Demo),
-  periodická aktualizace, archivace, výpočet min/max, přístupné vykreslení SVG
-  grafu v dialogu a ošetření chyb. Public entry point `init()` se volá na konci
-  souboru (skript je `type="module"`, DOM je tedy připraven).
+  periodická aktualizace, synchronizace se serverem, výpočet min/max, přístupné
+  vykreslení SVG grafu v dialogu a ošetření chyb. Public entry point `init()`
+  se volá na konci souboru (skript je `type="module"`, DOM je tedy připraven).
 
 ## Kontrakty CSS (`assets/css/style.css`)
 

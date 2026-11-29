@@ -155,6 +155,15 @@ h1 {
   color: var(--color-text-muted);
 }
 
+.history-status {
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+}
+
+.history-status--error {
+  color: var(--color-error);
+}
+
 .app-header time,
 .metric-card__value,
 .metric-card__unit {

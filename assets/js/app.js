@@ -6,7 +6,7 @@
 
 import { CONFIG } from './config.js';
 import { PLACEHOLDER, formatObservedAt, formatValue } from './formatters.js';
-import { getMetricHistory, recordHourlyReading } from './history-store.js';
+import { getHourlyReadings, saveReading } from './history-store.js';
 import { metricIconSvg } from './icons.js';
 import { DemoProvider } from './providers/demo-provider.js';
 import { StationProvider } from './providers/station-provider.js';
@@ -41,6 +41,11 @@ const NO_DATA_NOTE = 'Čidlo zatím neposílá data';
 const LOAD_ERROR_NOTE = 'Načtení se nezdařilo';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CHART = Object.freeze({ width: 720, height: 320, left: 68, right: 20, top: 24, bottom: 52 });
+
+/** Sdílené hodinové vzorky načtené z API pro aktivní stanici. */
+let hourlyReadings = [];
+let activeStationId = 'default';
+let historyError = false;
 
 /**
  * Stavový indikátor + čas poslední aktualizace.
@@ -110,13 +115,39 @@ export function renderReading(reading) {
       noteEl.textContent = hasValue ? '' : NO_DATA_NOTE;
     }
 
-    const history = getMetricHistory(metric.id);
-    renderRange(metric, history);
+    renderRange(metric, historyFor(metric.id));
   }
   renderStatus(statusForReading(reading), reading);
 }
 
 /** Aktualizuje popisek min/max a informaci o počtu uložených hodin. */
+function historyFor(metricId) {
+  const metric = METRICS.find((item) => item.id === metricId);
+  if (!metric) {
+    return [];
+  }
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  return hourlyReadings
+    .filter((record) => record.at >= cutoff && record.at <= Date.now())
+    .map((record) => ({ at: record.at, value: record[metric.key] }))
+    .filter((point) => typeof point.value === 'number' && Number.isFinite(point.value))
+    .sort((a, b) => a.at - b.at);
+}
+
+/** Vykreslí sdílený stav historie a rozsah každé metriky. */
+function renderHistoryRanges() {
+  const status = document.getElementById('history-status');
+  if (status) {
+    status.textContent = historyError
+      ? 'Sdílená historie není dostupná — hodnoty se zobrazují, ale historii nelze načíst ani uložit.'
+      : 'Historie se synchronizuje se serverem a je dostupná na ostatních zařízeních.';
+    status.classList.toggle('history-status--error', historyError);
+  }
+  for (const metric of METRICS) {
+    renderRange(metric, historyFor(metric.id));
+  }
+}
+
 function renderRange(metric, history) {
   const range = document.getElementById(`range-${metric.id}`);
   const count = document.getElementById(`history-count-${metric.id}`);
@@ -126,7 +157,9 @@ function renderRange(metric, history) {
 
   if (history.length === 0) {
     range.textContent = '24 h · min – · max –';
-    count.textContent = 'Graf za 24 h · zatím bez měření';
+    count.textContent = historyError
+      ? 'Historie serveru nedostupná'
+      : 'Graf za 24 h · zatím bez měření';
     return;
   }
 
@@ -148,7 +181,7 @@ function openHistory(metricId) {
     return;
   }
 
-  const history = getMetricHistory(metric.id);
+  const history = historyFor(metric.id);
   const title = document.getElementById('history-title');
   const summary = document.getElementById('history-summary');
   const empty = document.getElementById('history-empty');
@@ -166,8 +199,13 @@ function openHistory(metricId) {
   plot.replaceChildren();
   const stats = history.length > 0
     ? `Minimum ${formatValue(Math.min(...history.map((point) => point.value)), metric.digits)} ${metric.unit} · maximum ${formatValue(Math.max(...history.map((point) => point.value)), metric.digits)} ${metric.unit} · ${formatHourlyCount(history.length)}`
-    : 'Za posledních 24 hodin zatím není uložené žádné měření.';
+    : historyError
+      ? 'Sdílenou historii se nepodařilo načíst ze serveru.'
+      : 'Za posledních 24 hodin zatím není uložené žádné měření.';
   summary.textContent = stats;
+  empty.textContent = historyError
+    ? 'Historie serveru je momentálně nedostupná. Aktuální hodnoty zůstávají zobrazené a aplikace se o synchronizaci pokusí znovu.'
+    : 'Zatím není k dispozici žádná historie. Graf se začne plnit hodinovými záznamy, když bude stránka otevřená a dostane data ze stanice.';
   empty.classList.toggle('is-hidden', history.length > 0);
   chart.classList.toggle('is-hidden', history.length === 0);
 
@@ -243,12 +281,27 @@ function svgElement(name, attributes, text = '') {
   return element;
 }
 
-/** Jeden cyklus načtení, uložení hodinového vzorku a vykreslení. */
+/** Načte aktuální měření a synchronizuje ho se sdíleným serverem. */
 async function refresh(provider) {
   try {
     const reading = await provider.fetchReading();
-    recordHourlyReading(reading);
+    const stationId = reading.stationId || 'default';
+    if (stationId !== activeStationId) {
+      hourlyReadings = [];
+      historyError = false;
+    }
+    activeStationId = stationId;
     renderReading(reading);
+
+    try {
+      await saveReading(reading, CONFIG.historyApiUrl);
+      hourlyReadings = await getHourlyReadings(activeStationId, CONFIG.historyApiUrl);
+      historyError = false;
+    } catch (error) {
+      historyError = true;
+      console.warn('[pocasi] Synchronizace historie selhala:', error);
+    }
+    renderHistoryRanges();
   } catch (error) {
     console.warn('[pocasi] Načtení selhalo:', error);
     renderStatus('error');

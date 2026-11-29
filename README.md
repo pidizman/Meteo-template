@@ -1,72 +1,85 @@
 # Šablona zobrazení počasí (sablona-pocasi)
 
-Nadčasová, lean šablona **HTML + CSS + vanilla JS** pro zobrazení dat z vlastní
-meteostanice — bez frameworků, bez build stepu, bez externích závislostí.
+Nadčasová šablona **HTML + CSS + vanilla JS** pro zobrazení dat z vlastní
+meteostanice. Aktuální hodnoty jsou teplota, časem také vlhkost a tlak.
+Vítr ani stav oblohy se nezobrazují, protože je stanice podle zadání neměří.
 
-Zobrazuje se **přesně to, co stanice umí změřit**: teplota, a časem vlhkost a
-tlak. Karty pro vlhkost a tlak jsou připravené: než se přidají čidla, zobrazují
-stav „bez dat" (hodnota „–" a poznámka *Čidlo zatím neposílá data*). Žádné
-příkrasy, které stanice nehlásí.
-
-Celá pravidla mezi vrstvami definuje [`SPEC.md`](SPEC.md).
-
-## Struktura
+## Co je v projektu
 
 ```
 sablona-pocasi/
-├── index.html                  markup + statické karty
+├── index.html
+├── server.py                  statický server + sdílené API (Python standard library)
 ├── README.md
-├── SPEC.md                     kontrakt projektu
+├── SPEC.md
 ├── assets/
-│   ├── css/
-│   │   └── style.css           design tokeny, karty, tmavý režim
+│   ├── css/style.css
 │   └── js/
-│       ├── app.js              registr METRICS, render, periodická aktualizace
-│       ├── config.js           CONFIG (endpoint, intervaly, název stanice)
-│       ├── formatters.js       Intl formátování čísel a časů (cs-CZ)
-│       ├── history-store.js     hodinová historie v localStorage (24 h)
-│       ├── icons.js            inline SVG ikony metrik
+│       ├── app.js
+│       ├── config.js
+│       ├── formatters.js
+│       ├── history-store.js   klient API, žádné lokální ukládání
+│       ├── icons.js
 │       └── providers/
-│           ├── weather-provider.js   abstractní třída + typedef
-│           ├── reading-mapper.js     mapování raw JSON → normalizovaný reading
-│           ├── demo-provider.js      ukázková data z data/demo-reading.json
-│           └── station-provider.js   fetch z reálné stanice + timeout
+│           ├── weather-provider.js
+│           ├── reading-mapper.js
+│           ├── demo-provider.js
+│           └── station-provider.js
 └── data/
-    ├── demo-reading.json       ukázková data pro zobrazení šablony
-    └── sample-reading.json     formát odpovědi reálné stanice
+    ├── demo-reading.json      výchozí demo hodnoty
+    └── sample-reading.json    příklad odpovědi reálné stanice
 ```
 
-## Rychlý náhled
+## Spuštění se sdílenou historií
 
-Stačí otevřít `index.html` v prohlížeči. Protože JS načítá data přes `fetch`
-(a některé prohlížeče blokují modulový import z `file://`), doporučuje se
-spustit lokální server:
+Pro historii dostupnou z více zařízení je potřeba spustit server místo
+jednoduchého statického serveru:
 
 ```sh
-python3 -m http.server
-# ⇒ http://localhost:8000
+python3 server.py --host 0.0.0.0 --port 8000
 ```
 
-Bez nastaveného endpointu (`CONFIG.endpointUrl = null`) běží **DemoProvider** —
-načte výchozí hodnoty z [`data/demo-reading.json`](data/demo-reading.json) a při
-každém načtení je lehce náhodně obmění, aby bylo vidět chování živého dashboardu.
-Jde o smyšlená ukázková, nikoli aktuální místní data. Chceš-li vidět stav „bez
-dat", přepiš v JSON souboru některou hodnotu na `null`. Stránka je čitelná i bez
-JavaScriptu (progresivní enhancement).
+Na počítači, kde server běží, otevři `http://localhost:8000`. Z jiného zařízení
+ve stejné síti otevři `http://IP-ADRESA-SERVERU:8000` (IP zjistíš v nastavení
+sítě počítače, který server hostí). Všechna zařízení pak používají stejnou
+SQLite databázi na serveru. Její výchozí umístění je
+`~/.local/share/sablona-pocasi/weather-history.sqlite3`; lze ho změnit volbou
+`--db cesta/k/historii.sqlite3` nebo proměnnou prostředí `WEATHER_DB_PATH`.
+
+Při nasazení na internet musí server běžet na veřejně dostupném hostiteli
+s **trvalým diskem** a ideálně za HTTPS reverse proxy. Pokud se databáze při
+restartu hostingu smaže, smaže se i historie. Přímý přístup k zápisovému API
+nechraňují uživatelské účty — server proto bez doplnění autentizace nevystavuj
+veřejně do internetu; pro vzdálený přístup použij VPN nebo zabezpečený proxy.
+
+## Jak funguje historie
+
+- Každé načtení pošle aktuální čtení na server. Server uchovává nejvýše jeden
+  vzorek za hodinu a podle identifikátoru stanice sdílí ho mezi zařízeními.
+- Záznamy starší než 24 hodin se průběžně mažou. Min/max i graf se počítají
+  z měření, která server skutečně uložil.
+- Kliknutím na kartu (nebo Enter/mezerníkem při jejím zaměření) se otevře graf.
+- Historie se začne tvořit až od prvního úspěšného načtení; žádná zpětná data
+  nejsou. Pokud aplikace neběží nebo server není dostupný, nové měření se neuloží.
+- Historie je nyní **globální pro daný server a ID stanice**, ne pro celý internet.
+  Zařízení musí používat stejnou adresu aplikace/API a stejné `station_id`.
+
+## Demo data
+
+Bez endpointu (`CONFIG.endpointUrl = null`) načte `DemoProvider` výchozí hodnoty
+z [`data/demo-reading.json`](data/demo-reading.json) a mírně je obmění při
+načítání. Jsou smyšlené, nikoli aktuální místní měření. Pokud je server spuštěný,
+i demo vzorky se ukládají do sdílené historie pod ID `DEMO-01`.
 
 ## Jak napojit reálnou stanici
 
-1. **Nastavte endpoint** v [`assets/js/config.js`](assets/js/config.js):
+1. Nastav `endpointUrl` v [`assets/js/config.js`](assets/js/config.js), například:
 
    ```js
-   export const CONFIG = {
-     endpointUrl: 'http://adresa-stanice/api/reading', // null ⇒ DEMO
-     // …
-   };
+   endpointUrl: 'http://adresa-stanice/api/reading',
    ```
 
-2. **Formát raw JSON** — stanice musí vracet objekt ve stylu
-   [`data/sample-reading.json`](data/sample-reading.json):
+2. Stanice musí vracet JSON ve tvaru `data/sample-reading.json`:
 
    ```json
    {
@@ -78,47 +91,21 @@ JavaScriptu (progresivní enhancement).
    }
    ```
 
-   Jakékoli pole může chybět nebo být `null` — mapper to toleruje a karta
-   se vykreslí jako „bez dat". Akceptována jsou i textová čísla (např. `"6.4"`).
+   Chybějící pole nebo `null` jsou povolené. Jakmile stanice začne posílat
+   vlhkost či tlak, karta se automaticky aktivuje. `station_id` musí být stejné
+   na všech zařízeních, která mají sdílet stejnou historii.
 
-3. **CORS.** Otevírá-li stránku z jiného origemenu, než odpovídá stanice,
-   musí stanice posílat hlavičku `Access-Control-Allow-Origin` (nejjednodušeji
-   `*`). Jinak požadavek zablokuje prohlížeč — app to oznámí červeným stavem a
-   textem „Načtení se nezdařilo" u poslední aktualizace. Požadavek má zabudovaný
-   timeout (`CONFIG.requestTimeoutMs`).
+3. Pokud stránka a stanice nejsou na stejném originu, stanice musí povolit CORS.
+   Čtení stanice probíhá v prohlížeči; sdílenou historii ukládá server aplikace.
 
-## Minima, maxima a hodinový graf
+## API
 
-Každá karta ukazuje minimum a maximum z naměřených vzorků za posledních 24 hodin.
-Kliknutím na kartu (nebo jejím otevřením klávesou Enter/mezerník) se zobrazí
-modální okno s grafem. Vzorky se ukládají nejvýše jednou za hodinu do `localStorage`
-v tomto prohlížeči; při další návštěvě na stejném zařízení zůstanou dostupné.
-Nejde o serverovou ani sdílenou historii a prohlížeč ji může smazat.
+- `POST /api/readings` — uloží aktuální čtení do hodinového záznamu stanice.
+- `GET /api/readings?station_id=...&hours=24` — vrátí její hodinové záznamy.
 
-Historie se začne plnit až od prvního načtení stránky, kdy jsou data k dispozici.
-Protože nyní jsou demo hodnoty smyšlené, i jejich graf je jen demonstrace.
-Pokud stránka nebo zařízení neběží, záznam za danou hodinu nevznikne.
-
-## Jak doplnit vlhkost / tlak
-
-- **Stanice začne posílat data** ⇒ nic měnit nemusíte. Jakmile
-  `humidity_pct` / `pressure_hpa` přestanou být `null`, karta se sama aktivuje:
-  zmizí třída `metric-card--unavailable`, poznámka i pomlčka a objeví se
-  formátovaná hodnota.
-- **Nový metrik** (např. dešťová srážkoměrná lať) = malé kroky:
-  1. jeden řádek do registru `METRICS` v [`assets/js/app.js`](assets/js/app.js)
-     (`id`, `label`, `unit`, `key`, `digits`),
-  2. karta `#metric-<id>` v `index.html` (hodnota `#value-<id>`, poznámka
-     `#note-<id>`; ikonu doplní JS, pokud span necháte prázdný — vlastní ikonu
-     přidejte do `icons.js`),
-  3. pole do normalizovaného readingu
-     ([`providers/weather-provider.js`](assets/js/providers/weather-provider.js))
-     a mapování v [`providers/reading-mapper.js`](assets/js/providers/reading-mapper.js).
-
-## Konvence
-
-Komentáře a texty UI česky, identifikátory anglicky, odsazování 2 mezery,
-UTF-8. Podrobnější pravidla viz SPEC.md.
+API běží na stejném originu jako stránka. Pokud frontend hostuješ zvlášť, nastav
+v `config.js` `historyApiUrl` na cestu reverse proxy, která API zpřístupní pod
+stejným originem.
 
 ## Licence
 
