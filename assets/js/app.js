@@ -1,18 +1,17 @@
 /**
- * Hlavní modul aplikace: registra metrik, render karet, banneru stavu oblohy
- * a stavového indikátoru; periodické načítání přes zvolený provider.
+ * Hlavní modul aplikace: registra metrik, render karet a stavového
+ * indikátoru; periodické načítání přes zvolený provider.
  *
  * @module app
  */
 
 import { CONFIG } from './config.js';
 import { PLACEHOLDER, formatObservedAt, formatValue } from './formatters.js';
-import { metricIconSvg, weatherIconSvg } from './icons.js';
-import { MockProvider } from './providers/mock-provider.js';
+import { metricIconSvg } from './icons.js';
+import { DemoProvider } from './providers/demo-provider.js';
 import { StationProvider } from './providers/station-provider.js';
 
 /**
- * @typedef {import('./providers/weather-provider.js').WeatherCondition} WeatherCondition
  * @typedef {import('./providers/weather-provider.js').WeatherReading} WeatherReading
  */
 
@@ -23,7 +22,6 @@ import { StationProvider } from './providers/station-provider.js';
  * @property {string} unit jednotka zobrazená vedle hodnoty
  * @property {keyof WeatherReading} key klíč v normalizovaném readingu
  * @property {number} digits počet desetinných míst
- * @property {string} icon id ikony z icons.js
  */
 
 /**
@@ -33,23 +31,10 @@ import { StationProvider } from './providers/station-provider.js';
  * @type {ReadonlyArray<MetricDefinition>}
  */
 export const METRICS = [
-  { id: 'temperature', label: 'Teplota', unit: '°C', key: 'temperatureC', digits: 1, icon: 'temperature' },
-  { id: 'humidity', label: 'Vlhkost', unit: '%', key: 'humidityPct', digits: 0, icon: 'humidity' },
-  { id: 'pressure', label: 'Tlak', unit: 'hPa', key: 'pressureHpa', digits: 0, icon: 'pressure' },
-  { id: 'wind', label: 'Vítr', unit: 'm/s', key: 'windSpeedMs', digits: 1, icon: 'wind' },
+  { id: 'temperature', label: 'Teplota', unit: '°C', key: 'temperatureC', digits: 1 },
+  { id: 'humidity', label: 'Vlhkost', unit: '%', key: 'humidityPct', digits: 0 },
+  { id: 'pressure', label: 'Tlak', unit: 'hPa', key: 'pressureHpa', digits: 0 },
 ];
-
-/** Český popis jednotlivých stavů oblohy. */
-const CONDITION_LABELS = {
-  clear: 'Jasno',
-  'partly-cloudy': 'Polojasno',
-  cloudy: 'Zataženo',
-  rain: 'Déšť',
-  snow: 'Sníh',
-  fog: 'Mlha',
-  storm: 'Bouřka',
-  unknown: 'Hodnotu oblohy stanice nehlásí',
-};
 
 /** Třída karty, která zatím nemá data. */
 const UNAVAILABLE_CLASS = 'metric-card--unavailable';
@@ -117,31 +102,6 @@ function statusForReading(reading) {
 }
 
 /**
- * Nakreslí banner stavu oblohy: ikonu, text a datový atribut pro CSS tématiku.
- *
- * @param {?WeatherCondition} condition stav oblohy; null ⇒ unknown
- */
-export function renderCondition(condition) {
-  const badge = document.getElementById('condition-badge');
-  const icon = document.getElementById('condition-icon');
-  const text = document.getElementById('condition-text');
-  const known =
-    typeof condition === 'string' && Object.hasOwn(CONDITION_LABELS, condition)
-      ? condition
-      : 'unknown';
-
-  if (badge) {
-    badge.setAttribute('data-condition', known);
-  }
-  if (icon) {
-    icon.innerHTML = weatherIconSvg(known);
-  }
-  if (text) {
-    text.textContent = CONDITION_LABELS[known];
-  }
-}
-
-/**
  * Naplní všechny karty metrik z readingu. Karta bez hodnoty zůstane visible,
  * jen přidá třídu `metric-card--unavailable` a poznámku o chybějícím čidlu.
  *
@@ -166,7 +126,6 @@ export function renderReading(reading) {
       noteEl.textContent = hasValue ? '' : NO_DATA_NOTE;
     }
   }
-  renderCondition(reading.condition);
   renderStatus(statusForReading(reading), reading);
 }
 
@@ -187,7 +146,7 @@ async function refresh(provider) {
 }
 
 /**
- * Sestaví providera podle CONFIG.endpointUrl (null ⇒ mock).
+ * Sestaví providera podle CONFIG.endpointUrl (null ⇒ démonstrace ze JSON).
  *
  * @returns {import('./providers/weather-provider.js').WeatherProvider}
  */
@@ -198,7 +157,7 @@ function createProvider() {
       timeoutMs: CONFIG.requestTimeoutMs,
     });
   }
-  return new MockProvider();
+  return new DemoProvider({ dataUrl: CONFIG.demoDataUrl });
 }
 
 /**
@@ -217,7 +176,7 @@ export function init() {
       `#metric-${metric.id} .metric-card__icon`,
     );
     if (iconSlot && iconSlot.childElementCount === 0) {
-      iconSlot.innerHTML = metricIconSvg(metric.icon);
+      iconSlot.innerHTML = metricIconSvg(metric.id);
     }
   }
 

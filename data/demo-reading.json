@@ -1,0 +1,7 @@
+{
+  "station_id": "DEMO-01",
+  "observed_at": "2026-11-29T14:32:00+01:00",
+  "temperature_c": 2.8,
+  "humidity_pct": 81,
+  "pressure_hpa": 1017
+}

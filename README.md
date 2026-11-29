@@ -3,9 +3,10 @@
 Nadčasová, lean šablona **HTML + CSS + vanilla JS** pro zobrazení dat z vlastní
 meteostanice — bez frameworků, bez build stepu, bez externích závislostí.
 
-Stanice zatím umí jen **teplotu**. Vlhkost, tlak a příprava na vítr jsou plně
-předpřipravené: karta existuje, vykresluje se a do napojení čidla zobrazuje
-stav „bez dat“ (hodnota „–“ a poznámka *Čidlo zatím neposílá data*).
+Zobrazuje se **přesně to, co stanice umí změřit**: teplota, a časem vlhkost a
+tlak. Karty pro vlhkost a tlak jsou připravené: než se přidají čidla, zobrazují
+stav „bez dat" (hodnota „–" a poznámka *Čidlo zatím neposílá data*). Žádné
+příkrasy, které stanice nehlásí.
 
 Celá pravidla mezi vrstvami definuje [`SPEC.md`](SPEC.md).
 
@@ -13,23 +14,25 @@ Celá pravidla mezi vrstvami definuje [`SPEC.md`](SPEC.md).
 
 ```
 sablona-pocasi/
-├── index.html                  markup + statické karty (od jiného contributora)
+├── index.html                  markup + statické karty
 ├── README.md
 ├── SPEC.md                     kontrakt projektu
 ├── assets/
 │   ├── css/
-│   │   └── style.css           design tokeny, karty, tmavý režim (od jiného contributora)
+│   │   └── style.css           design tokeny, karty, tmavý režim
 │   └── js/
 │       ├── app.js              registr METRICS, render, periodická aktualizace
 │       ├── config.js           CONFIG (endpoint, intervaly, název stanice)
 │       ├── formatters.js       Intl formátování čísel a časů (cs-CZ)
-│       ├── icons.js            inline SVG ikony (metriky + stavy oblohy)
+│       ├── icons.js            inline SVG ikony metrik
 │       └── providers/
-│           ├── weather-provider.js   abstractní třída + typedefy
-│           ├── mock-provider.js      simulace stanice s jedním čidlem
-│           └── station-provider.js   fetch z reálné stanice + mapování raw payloadu
+│           ├── weather-provider.js   abstractní třída + typedef
+│           ├── reading-mapper.js     mapování raw JSON → normalizovaný reading
+│           ├── demo-provider.js      ukázková data z data/demo-reading.json
+│           └── station-provider.js   fetch z reálné stanice + timeout
 └── data/
-    └── sample-reading.json     ukázkový raw payload stanice
+    ├── demo-reading.json       ukázková data pro zobrazení šablony
+    └── sample-reading.json     formát odpovědi reálné stanice
 ```
 
 ## Rychlý náhled
@@ -43,10 +46,12 @@ python3 -m http.server
 # ⇒ http://localhost:8000
 ```
 
-Bez nastaveného endpointu (`CONFIG.endpointUrl = null`) běží **MockProvider** —
-simuluje stanici s teplotou (sezónní hodnota + denní chod, šum a setrvačnost),
-ostatní metriky null a stav oblohy ze stavového automatu. Stránka je čitelná
-i bez JavaScriptu (progresivní enhancement).
+Bez nastaveného endpointu (`CONFIG.endpointUrl = null`) běží **DemoProvider** —
+načte výchozí hodnoty z [`data/demo-reading.json`](data/demo-reading.json) a při
+každém načtení je lehce náhodně obmění, aby bylo vidět chování živého dashboardu.
+Jde o smyšlená ukázková, nikoli aktuální místní data. Chceš-li vidět stav „bez
+dat", přepiš v JSON souboru některou hodnotu na `null`. Stránka je čitelná i bez
+JavaScriptu (progresivní enhancement).
 
 ## Jak napojit reálnou stanici
 
@@ -54,7 +59,7 @@ i bez JavaScriptu (progresivní enhancement).
 
    ```js
    export const CONFIG = {
-     endpointUrl: 'http://adresa-stanice/api/reading', // null ⇒ MOCK
+     endpointUrl: 'http://adresa-stanice/api/reading', // null ⇒ DEMO
      // …
    };
    ```
@@ -68,35 +73,34 @@ i bez JavaScriptu (progresivní enhancement).
      "observed_at": "2026-11-29T14:32:00+01:00",
      "temperature_c": 6.4,
      "humidity_pct": null,
-     "pressure_hpa": null,
-     "wind_speed_ms": null,
-     "condition": null
+     "pressure_hpa": null
    }
    ```
 
-   Jakékoli pole může chybět nebo být `null` — provider to toleruje a karta
-   se vykreslí jako „bez dat“. Provider akceptuje i textová čísla (např. `"6.4"`).
+   Jakékoli pole může chybět nebo být `null` — mapper to toleruje a karta
+   se vykreslí jako „bez dat". Akceptována jsou i textová čísla (např. `"6.4"`).
 
 3. **CORS.** Otevírá-li stránku z jiného origemenu, než odpovídá stanice,
    musí stanice posílat hlavičku `Access-Control-Allow-Origin` (nejjednodušeji
    `*`). Jinak požadavek zablokuje prohlížeč — app to oznámí červeným stavem a
-   textem „Načtení se nezdařilo“ u poslední aktualizace. Požadavek má zabudovaný
+   textem „Načtení se nezdařilo" u poslední aktualizace. Požadavek má zabudovaný
    timeout (`CONFIG.requestTimeoutMs`).
 
-## Jak doplnit vlhkost / tlak (a vítr)
+## Jak doplnit vlhkost / tlak
 
 - **Stanice začne posílat data** ⇒ nic měnit nemusíte. Jakmile
-  `humidity_pct` / `pressure_hpa` / `wind_speed_ms` přestanou být `null`,
-  karta se sama aktivuje: zmizí třída `metric-card--unavailable`, poznámka
-  i pomlčka a objeví se formátovaná hodnota.
-- **Nový metrik** (např. srážky) = dva malé kroky:
+  `humidity_pct` / `pressure_hpa` přestanou být `null`, karta se sama aktivuje:
+  zmizí třída `metric-card--unavailable`, poznámka i pomlčka a objeví se
+  formátovaná hodnota.
+- **Nový metrik** (např. dešťová srážkoměrná lať) = malé kroky:
   1. jeden řádek do registru `METRICS` v [`assets/js/app.js`](assets/js/app.js)
-     (`id`, `label`, `unit`, `key`, `digits`, `icon`),
+     (`id`, `label`, `unit`, `key`, `digits`),
   2. karta `#metric-<id>` v `index.html` (hodnota `#value-<id>`, poznámka
-     `#note-<id>`; ikonu doplní JS, pokud span necháte prázdný).
-  K tomu doplnit pole do normalizovaného readingu
-  ([`providers/weather-provider.js`](assets/js/providers/weather-provider.js)),
-  mapování v providerovi a případně ikonu v `icons.js`.
+     `#note-<id>`; ikonu doplní JS, pokud span necháte prázdný — vlastní ikonu
+     přidejte do `icons.js`),
+  3. pole do normalizovaného readingu
+     ([`providers/weather-provider.js`](assets/js/providers/weather-provider.js))
+     a mapování v [`providers/reading-mapper.js`](assets/js/providers/reading-mapper.js).
 
 ## Konvence
 

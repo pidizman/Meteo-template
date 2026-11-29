@@ -1,7 +1,7 @@
 /* =============================================================
    Šablona počasí — style.css
    Jeden samostatný soubor, bez frameworků, @import i externích fontů.
-   Mobil-first. Tmavý režim přepisuje POUZE tokeny (sekce 9).
+   Mobil-first. Tmavý režim přepisuje POUZE tokeny (sekce 7).
    ============================================================= */
 
 /* -------------------------------------------------------------
@@ -27,10 +27,6 @@
   --color-ok-glow: rgba(30, 126, 70, 0.35);
   --color-stale: #a26a00;
   --color-error: #b3261e;
-
-  /* Akcent banneru oblohy — přepisuje se podle data-condition (sekce 6) */
-  --banner-accent: #6b7890;
-  --banner-accent-soft: rgba(107, 120, 144, 0.14);
 
   /* Typografie — systémová fontová sada */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
@@ -128,8 +124,7 @@ a {
 
 /* Obsahové bloky se vystředí do maximální šířky kontejneru. */
 .app-header,
-main,
-.app-footer {
+main {
   width: 100%;
   max-width: var(--container-max);
   margin-inline: auto;
@@ -138,7 +133,7 @@ main,
 main {
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: var(--space-md);
   flex: 1;
 }
 
@@ -151,23 +146,7 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-.app-header time,
-.metric-card__value,
-.metric-card__unit {
-  font-variant-numeric: tabular-nums; /* pevná šířka číslic = klidné řádky s hodnotami */
-}
-
-/* -------------------------------------------------------------
-   4) Layout — mřížka karet
-   ------------------------------------------------------------- */
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--grid-min), 1fr));
-  gap: var(--space-md);
-}
-
-/* Nadpisky sekcí (stavy oblohy, naměřené hodnoty) — decentní, informativní. */
-.app-banner__heading,
+/* Nadpis sekce s hodnotami — decentní, informativní. */
 .metrics-heading {
   font-size: var(--text-sm);
   font-weight: 600;
@@ -176,17 +155,14 @@ h1 {
   color: var(--color-text-muted);
 }
 
-/* Meta řádek hlavičky (stav + čas aktualizace). */
-.app-header__meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
+.app-header time,
+.metric-card__value,
+.metric-card__unit {
+  font-variant-numeric: tabular-nums; /* pevná šířka číslic = klidné řádky s hodnotami */
 }
 
 /* -------------------------------------------------------------
-   5) Header + status indikátor
+   4) Header + status indikátor
    ------------------------------------------------------------- */
 .app-header {
   display: flex;
@@ -201,6 +177,15 @@ h1 {
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-1);
+}
+
+/* Meta řádek hlavičky (stav + čas aktualizace). */
+.app-header__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
 }
 
 /* Tečka: plný kruh + prstenec pro pulz (u OK).
@@ -258,99 +243,16 @@ h1 {
 }
 
 /* -------------------------------------------------------------
-   6) Banner oblohy — jemný akcent podle data-condition
+   5) Mřížka karet
    ------------------------------------------------------------- */
-.condition-badge,
-#condition-badge {
-  display: flex;
-  align-items: center;
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--grid-min), 1fr));
   gap: var(--space-md);
-  padding: var(--space-lg);
-  background:
-    radial-gradient(
-      120% 160% at 0% 0%,
-      var(--banner-accent-soft) 0%,
-      transparent 60%
-    ),
-    var(--color-surface);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  border: var(--border-width) solid var(--color-border);
-  border-left: calc(var(--border-width) * 3) solid var(--banner-accent);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-1);
-  transition: border-color var(--transition-base),
-    background var(--transition-base);
-}
-
-#condition-icon {
-  flex: none;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  color: var(--banner-accent);
-}
-
-#condition-icon svg {
-  inline-size: 100%;
-  block-size: 100%;
-}
-
-#condition-text {
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-/* Tématika akcentu — odvozené stavy (jas, oblačnost, srážky, led, mlha, bouřka) */
-.condition-badge[data-condition="clear"],
-#condition-badge[data-condition="clear"] {
-  --banner-accent: #b07a12;
-  --banner-accent-soft: rgba(176, 122, 18, 0.14);
-}
-
-.condition-badge[data-condition="partly-cloudy"],
-#condition-badge[data-condition="partly-cloudy"] {
-  --banner-accent: #4a7fae;
-  --banner-accent-soft: rgba(74, 127, 174, 0.14);
-}
-
-.condition-badge[data-condition="cloudy"],
-#condition-badge[data-condition="cloudy"] {
-  --banner-accent: #5c6a80;
-  --banner-accent-soft: rgba(92, 106, 128, 0.14);
-}
-
-.condition-badge[data-condition="rain"],
-#condition-badge[data-condition="rain"] {
-  --banner-accent: #2e6f95; /* déšť: chladnější modrá */
-  --banner-accent-soft: rgba(46, 111, 149, 0.16);
-}
-
-.condition-badge[data-condition="snow"],
-#condition-badge[data-condition="snow"] {
-  --banner-accent: #4f8fa8; /* sníh: ledová */
-  --banner-accent-soft: rgba(79, 143, 168, 0.16);
-}
-
-.condition-badge[data-condition="fog"],
-#condition-badge[data-condition="fog"] {
-  --banner-accent: #707a8c; /* mlha: tlumená šedá */
-  --banner-accent-soft: rgba(112, 122, 140, 0.16);
-}
-
-.condition-badge[data-condition="storm"],
-#condition-badge[data-condition="storm"] {
-  --banner-accent: #6a4fa3; /* bouřka: fialová */
-  --banner-accent-soft: rgba(106, 79, 163, 0.16);
-}
-
-.condition-badge[data-condition="unknown"],
-#condition-badge[data-condition="unknown"] {
-  --banner-accent: var(--color-text-faint);
-  --banner-accent-soft: rgba(107, 120, 144, 0.10);
 }
 
 /* -------------------------------------------------------------
-   7) Karty metrik — sklovité povrchy
+   6) Karty metrik — sklovité povrchy
    ------------------------------------------------------------- */
 .metric-card {
   display: flex;
@@ -448,35 +350,13 @@ h1 {
   padding: var(--space-sm) var(--space-md);
   border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-card);
-  background: var(--banner-accent-soft);
+  background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--text-sm);
 }
 
 /* -------------------------------------------------------------
-   8) Footer
-   ------------------------------------------------------------- */
-.app-footer {
-  padding: var(--space-md) var(--space-xs);
-  font-size: var(--text-sm);
-  color: var(--color-text-faint);
-  text-align: center;
-  border-top: var(--border-width) solid var(--color-border);
-}
-
-.app-footer a {
-  color: var(--color-accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  transition: color var(--transition-fast);
-}
-
-.app-footer a:hover {
-  color: var(--color-text);
-}
-
-/* -------------------------------------------------------------
-   9) Tmavý režim — přepis POUZE tokenů (komponenty se nemění)
+   7) Tmavý režim — přepis POUZE tokenů (komponenty se nemění)
    ------------------------------------------------------------- */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -499,12 +379,11 @@ h1 {
     --color-error: #f0776c;
 
     --shadow-color: 220 60% 3%;
-    --banner-accent-soft: rgba(138, 150, 171, 0.16);
   }
 }
 
 /* -------------------------------------------------------------
-   10) Aritmetika, animace a přístupnost
+   8) Animace a přístupnost
    ------------------------------------------------------------- */
 /* Tabulková čísla i v čase měření — hodnoty neskáčou. */
 #last-updated {

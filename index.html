@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Aktuální počasí z vlastní meteostanice — teplota, vlhkost, tlak a rychlost větru.">
+  <meta name="description" content="Aktuální počasí z vlastní meteostanice — teplota, vlhkost a tlak.">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f6f8">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1115">
   <title>Moje meteostanice — Počasí</title>
-  <!-- Favicon jako vestavěné SVG (slunko), ať stránka nechce 404. -->
+  <!-- Favicon jako vestavěné SVG, ať stránka nechce 404. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b07a12' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -31,18 +31,9 @@
       </p>
     </noscript>
 
-    <!-- Banner stavu oblohy — JS vkládá ikonu do #condition-icon a popis do #condition-text. -->
-    <section class="app-banner" aria-labelledby="condition-heading">
-      <h2 class="app-banner__heading" id="condition-heading">Aktuální stav oblohy</h2>
-      <div class="condition-badge" id="condition-badge" data-condition="unknown" aria-live="polite">
-        <span class="condition-badge__icon" id="condition-icon" aria-hidden="true"></span>
-        <span id="condition-text">Načítám data…</span>
-      </div>
-    </section>
-
     <!--
       Statické karty podle registru METRICS (progresivní enhancement).
-      JS pouze plní hodnoty do #value-<id> a poznámky do #note-<id>
+      JS pouze plní hodnoty do #value-<id> a poznámku do #note-<id>
       a po příchodu dat odebere třídu metric-card--unavailable.
     -->
     <h2 class="metrics-heading" id="metrics-heading">Naměřené hodnoty</h2>
@@ -78,22 +69,8 @@
         <p class="metric-card__note" id="note-pressure">Zatím bez dat</p>
       </article>
 
-      <article class="metric-card metric-card--unavailable" id="metric-wind"
-               data-metric="wind" aria-labelledby="label-wind" aria-describedby="note-wind">
-        <header class="metric-card__header">
-          <span class="metric-card__label" id="label-wind">Vítr</span>
-          <span class="metric-card__icon" aria-hidden="true"></span>
-        </header>
-        <p class="metric-card__value" id="value-wind">–<span class="metric-card__unit">m/s</span></p>
-        <p class="metric-card__note" id="note-wind">Zatím bez dat</p>
-      </article>
-
     </section>
   </main>
-
-  <footer class="app-footer">
-    <p>Data pochází z vlastní meteostanice a slouží pro demonstraci šablony.</p>
-  </footer>
 
   <script type="module" src="assets/js/app.js"></script>
 </body>

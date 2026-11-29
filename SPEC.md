@@ -6,9 +6,11 @@ identifikátory, datový model i konvence uvedené níže.
 ## Záměr
 
 Nadčasová, lean šablona (HTML + CSS + vanilla JS, bez frameworků a build stepu)
-pro zobrazení dat z vlastní meteostanice. Stanice zatím umí jen **teplotu**;
-vlhkost, tlak (a příprava na vítr) musí být plně předpřipravené — karta existuje,
-vykresluje se a do napojení čidla zobrazuje stav „bez dat“.
+pro zobrazení dat z vlastní meteostanice. Zobrazujeme **pouze to, co stanice
+umí změřit**: teplotu, a časem i vlhkost a tlak. Vlhkost a tlak jsou plně
+předpřipravené — karta existuje, vykresluje se a do napojení čidla zobrazuje
+stav „bez dat". Žádné vymyšlené hodnoty (stav oblohy apod.), které stanice
+nehlásí.
 
 ## Struktura adresáře
 
@@ -16,7 +18,7 @@ vykresluje se a do napojení čidla zobrazuje stav „bez dat“.
 sablona-pocasi/
 ├── index.html
 ├── README.md
-├── SPEC.md                 (tento soubor)
+├── SPEC.md                    (tento soubor)
 ├── assets/
 │   ├── css/
 │   │   └── style.css
@@ -27,110 +29,114 @@ sablona-pocasi/
 │       ├── icons.js
 │       └── providers/
 │           ├── weather-provider.js
-│           ├── mock-provider.js
+│           ├── reading-mapper.js
+│           ├── demo-provider.js
 │           └── station-provider.js
 └── data/
-    └── sample-reading.json
+    ├── demo-reading.json      ukázková data pro zobrazení šablony
+    └── sample-reading.json    formát odpovědi reálné stanice
 ```
 
 ## Datový model (normalizovaný)
 
 ```js
 /**
- * @typedef {'clear'|'partly-cloudy'|'cloudy'|'rain'|'snow'|'fog'|'storm'} WeatherCondition
- *
  * @typedef {Object} WeatherReading
  * @property {?number} temperatureC  teplota ve °C (null = není k dispozici)
  * @property {?number} humidityPct   relativní vlhkost v % (null = není k dispozici)
  * @property {?number} pressureHpa   tlak v hPa (null = není k dispozici)
- * @property {?number} windSpeedMs   rychlost větru v m/s (null = není k dispozici)
- * @property {?WeatherCondition} condition      stav oblohy (null = neznámý)
  * @property {?string} observedAt    čas měření, ISO 8601
  * @property {?string} stationId     identifikátor stanice
  */
 ```
 
 **Pravidlo:** jakýkoli metrik může být `null` — vrstva renderování to musí
-vyřešit důstojně (karta zůstane, zobrazí se "–" a poznámka).
+vyřešit důstojně (karta zůstane, zobrazí se „–" a poznámka).
 
 ## Registr metrik (zdroj pravdy pro JS i HTML)
 
 V `app.js` je konstanta `METRICS`:
 
-| id            | label    | unit  | data key       | formát                       |
-|---------------|----------|-------|----------------|------------------------------|
-| `temperature` | Teplota  | °C    | `temperatureC` | 1 desetinné místo            |
-| `humidity`    | Vlhkost  | %     | `humidityPct`  | celá číslica                 |
-| `pressure`    | Tlak     | hPa   | `pressureHpa`  | celá číslica                 |
-| `wind`        | Vítr     | m/s   | `windSpeedMs`  | 1 desetinné místo            |
+| id            | label   | unit | data key      | formát            |
+|---------------|---------|------|---------------|-------------------|
+| `temperature` | Teplota | °C   | `temperatureC`| 1 desetinné místo |
+| `humidity`    | Vlhkost | %    | `humidityPct` | celá číslica      |
+| `pressure`    | Tlak    | hPa  | `pressureHpa` | celá číslica      |
 
-`index.html` obsahuje statické karty přesně pro tato 4 id (progresivní
+`index.html` obsahuje statické karty přesně pro tato 3 id (progresivní
 enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
 
 ## Kontrakty HTML (identifikátory a třídy)
 
-- `<html lang="cs">`, `charset=utf-8`, `meta viewport`, popisek, `theme-color`.
+- `<html lang="cs">`, `charset=utf-8`, `meta viewport`, popisek, `theme-color`,
+  vestavěné SVG favicon.
 - Stylesheet: `assets/css/style.css`; skript: `<script type="module" src="assets/js/app.js">`.
 - Horní lišta `.app-header` obsahující:
-  - `#station-name` — název stanice (výchozí text "Moje meteostanice"),
+  - `#station-name` — název stanice (výchozí text „Moje meteostanice"),
   - `#status-indicator` — stavová tečka, třídy `status--ok | status--stale | status--error`,
   - `<time id="last-updated">` — poslední aktualizace (JS doplní `datetime` i text).
-- `<main>` → banner stavu oblohy:
-  - `#condition-badge` s atributem `data-condition="clear|…|storm|unknown"`,
-    uvnitř `#condition-icon` (JS vloží SVG) a `#condition-text` (JS vloží popis česky).
-- `<section class="metrics" id="metrics">` s `<article class="metric-card">`
-  pro každou metric — `id="metric-<id>"`, `data-metric="<id>"`. Vnitřek karty:
-  - `<header class="metric-card__header">`
-    - `<span class="metric-card__label">` (label z registru)
-    - `<span class="metric-card__icon" aria-hidden="true">` (decorative)
-  - `<p class="metric-card__value" id="value-<id>">–<span class="metric-card__unit">unit</span></p>`
-    (jednotka jako vnořený `<span>`, aby šla stylovat zvlášť)
-  - `<p class="metric-card__note" id="note-<id>">` — poznámka / důvod nedostatku dat
-  - Nejsou-li data, karta má navíc třídu `metric-card--unavailable`.
-- `<noscript>` upozornění, footer `.app-footer`.
+- `<main>`:
+  - `<noscript>` upozornění,
+  - `<h2 class="metrics-heading" id="metrics-heading">`,
+  - `<section class="metrics" id="metrics">` s `<article class="metric-card">`
+    pro každý metrik — `id="metric-<id>"`, `data-metric="<id>"`. Vnitřek karty:
+    - `<header class="metric-card__header">`
+      - `<span class="metric-card__label">` (label z registru)
+      - `<span class="metric-card__icon" aria-hidden="true">` (dekorativní, JS doplní SVG)
+    - `<p class="metric-card__value" id="value-<id>">–<span class="metric-card__unit">unit</span></p>`
+      (jednotka jako vnořený `<span>`, aby šla stylovat zvlášť)
+    - `<p class="metric-card__note" id="note-<id>">` — poznámka / důvod nedostatku dat
+    - Nejsou-li data, karta má navíc třídu `metric-card--unavailable`.
+- Žádný footer ani jiné dekorace — stránka ukazuje data a nic víc.
 
 ## Kontrakty JS (ES moduly, bez závislostí)
 
 - `config.js`:
   ```js
   export const CONFIG = {
-    endpointUrl: null,          // URL, ze které stanice vrací JSON; null ⇒ MOCK
+    endpointUrl: null,                        // URL reálné stanice; null ⇒ DEMO
+    demoDataUrl: './data/demo-reading.json',  // ukázková data
     refreshIntervalMs: 60_000,
     requestTimeoutMs: 5_000,
     stationName: 'Moje meteostanice',
   };
   ```
 - `providers/weather-provider.js`: abstractní třída `WeatherProvider` s metodou
-  `async fetchReading() → WeatherReading` (ve výchozím stavu `throw`).
-- `providers/mock-provider.js`: `MockProvider extends WeatherProvider` — simuluje
-  stanici, která má zatím jen teplotu (humidity/pressure/wind = `null`),
-  condition odvozený jednoduchou simulací, `observedAt` aktuální čas.
+  `async fetchReading() → WeatherReading` (ve výchozím stavu `throw`)
+  + `@typedef` dokumentující normalizovaný reading.
+- `providers/reading-mapper.js`: `mapRawToReading(raw)` — jediné mapování
+  raw payloadu (`station_id`, `observed_at`, `temperature_c`, `humidity_pct`,
+  `pressure_hpa`) na normalizovaný reading; chybějící pole ⇒ `null`.
+  Využívají ho oba provideroři (shodný formát dat).
+- `providers/demo-provider.js`: `DemoProvider extends WeatherProvider` —
+  `fetch` na `demoDataUrl`, mapování přes mapper, mírně náhodně obmění nenulové
+  hodnoty a `observedAt` přepíše na aktuální čas. Jsou to jasně jen ukázková,
+  smyšlená data, ne předpověď ani skutečné měření.
 - `providers/station-provider.js`: `StationProvider extends WeatherProvider` —
-  `fetch` s `AbortController` timeoutem, mapování raw payloadu (viz
-  `data/sample-reading.json`: `station_id`, `observed_at`, `temperature_c`,
-  `humidity_pct`, `pressure_hpa`, `wind_speed_ms`) na `WeatherReading`;
-  chybějící pole ⇒ `null`.
-- `formatters.js`: `formatValue(number, digits)`, `formatObservedAt(iso)` atd.
+  `fetch` z `endpointUrl` s `AbortController` timeoutem a mapováním přes mapper.
+- `formatters.js`: `formatValue(number, digits)`, `formatObservedAt(iso)`
   přes `Intl` s lokací `cs-CZ`, desetinná čárka.
-- `icons.js`: `export function weatherIconSvg(condition)` a
-  `export function metricIconSvg(metricId)` — vrací inline SVG string
-  (žádné externí soubory).
-- `app.js`: inicializace provideru dle `CONFIG.endpointUrl`, periodická
-  aktualizace (`setInterval`), ošetření chyb (přepnut statusu, poznámka),
-  naplnění karet podle registru `METRICS`, nastavení `#condition-badge`.
-  Public entry point: `init()` — volán na konci souboru po `DOMContentLoaded`
-  (nebo rovnou, protože skript je `type="module"`).
+- `icons.js`: `export function metricIconSvg(metricId)` — vrací inline SVG
+  string pro danou metriku (žádné externí soubory, pro neznámé id univerzální
+  ikona).
+- `app.js`: inicializace provideru dle `CONFIG.endpointUrl` (null ⇒ Demo),
+  periodická aktualizace (`setInterval`), ošetření chyb (přepnutí statusu,
+  poznámka), naplnění karet podle registru `METRICS`.
+  Public entry point: `init()` — volán na konci souboru (skript je `type="module"`,
+  DOM je tedy připraven).
 
 ## Kontrakty CSS (`assets/css/style.css`)
 
 - Jeden soubor, bez frameworku, mobil-first, design tokeny v `:root`
-  (barvy, rozestupy, poloměry, stíny, přechody, typografie).- Nadčasový vzhled: systémová fontová sada, tekutá typografie přes
-  `clamp()`, decentní "skleněné" karty, jemné přechody.
+  (barvy, rozestupy, poloměry, stíny, přechody, typografie).
+- Nadčasový vzhled: systémová fontová sada, tekutá typografie přes `clamp()`,
+  decentní „skleněné" karty, jemné přechody.
 - Tmavý i světlý režim přes `@media (prefers-color-scheme: dark)`
   (tokeny se přepisují, komponenty ne).
 - Layout karet: `display: grid` + `repeat(auto-fit, minmax(220px, 1fr))`.
-- Stavy: `.metric-card--unavailable`, `.status--ok|--stale|--error`,
-  `[data-condition="…"]` tématika banneru.
+- Stavy: `.metric-card--unavailable` (ztlumená hodnota, zvýrazněná poznámka),
+  `.status--ok|--stale|--error` (barva tečky se předává custom property
+  `--status-color`, aby ji nepřebily specifičtější základní selektory).
 - Respektovat `prefers-reduced-motion`, stylovat `:focus-visible`,
   dostupné kontrasty. Bez frameworků, bez `@import`, bez externích fontů.
 
@@ -139,6 +145,6 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
 - Komentáře a texty UI **česky**, identifikátory **anglicky**, JSDoc na
   veřejných funkcích/třídách.
 - Odsazování 2 mezery, kódování UTF-8, žádné externí závislosti,
-  žádný build step — stačí otevřít `index.html` nebo je poslat přes
-  libovolný statický server.
-- `data/sample-reading.json` ukazuje očekávaný raw payload stanice.
+  žádný build step — stačí otevřít `index.html`, ideálně přes statický server.
+- `data/sample-reading.json` ukazuje očekávaný raw payload stanice,
+  `data/demo-reading.json` slouží k demonstraci zobrazení.

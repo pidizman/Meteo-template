@@ -9,17 +9,20 @@
  *
  * @type {{
  *   endpointUrl: ?string,
+ *   demoDataUrl: string,
  *   refreshIntervalMs: number,
  *   requestTimeoutMs: number,
  *   stationName: string
  * }}
  */
 export const CONFIG = {
-  /** URL, ze které stanice vrací JSON; null ⇒ MOCK. */
+  /** URL reálné stanice s JSON čtením; null ⇒ démonstrace z demoDataUrl. */
   endpointUrl: null,
+  /** Ukázková data pro zobrazení šablony (raw JSON stejného formátu). */
+  demoDataUrl: './data/demo-reading.json',
   /** Jak často se mají data znovu načíst (ms). */
   refreshIntervalMs: 60_000,
-  /** Maximální doba čekání na odpověď stanice (ms). */
+  /** Maximální doba čekání na odpověď (ms). */
   requestTimeoutMs: 5_000,
   /** Název stanice zobrazený v horní liště. */
   stationName: 'Moje meteostanice',
