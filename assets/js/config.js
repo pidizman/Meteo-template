@@ -10,6 +10,7 @@
  * @type {{
  *   endpointUrl: ?string,
  *   demoDataUrl: string,
+ *   historyApiUrl: string,
  *   refreshIntervalMs: number,
  *   requestTimeoutMs: number,
  *   stationName: string
@@ -20,6 +21,8 @@ export const CONFIG = {
   endpointUrl: null,
   /** Ukázková data pro zobrazení šablony (raw JSON stejného formátu). */
   demoDataUrl: './data/demo-reading.json',
+  /** Sdílené API serveru; při odděleném hostingu použij reverse proxy. */
+  historyApiUrl: '/api/readings',
   /** Jak často se mají data znovu načíst (ms). */
   refreshIntervalMs: 60_000,
   /** Maximální doba čekání na odpověď (ms). */

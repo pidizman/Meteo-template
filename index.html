@@ -26,17 +26,10 @@
       </p>
     </noscript>
 
-    <div class="history-toolbar">
-      <div>
-        <h2 class="metrics-heading" id="metrics-heading">Naměřené hodnoty</h2>
-        <p class="history-status" id="history-status" role="status" aria-live="polite">
-          Vyber JSON soubor historie. Pro synchronizaci mezi zařízeními ulož ho do sdílené cloudové složky.
-        </p>
-      </div>
-      <button class="history-file-button" id="history-file-button" type="button">
-        Vybrat JSON soubor
-      </button>
-    </div>
+    <h2 class="metrics-heading" id="metrics-heading">Naměřené hodnoty</h2>
+    <p class="history-status" id="history-status" role="status" aria-live="polite">
+      Připojuji sdílenou historii…
+    </p>
     <section class="metrics" id="metrics" aria-labelledby="metrics-heading">
       <article class="metric-card metric-card--interactive metric-card--unavailable"
                id="metric-temperature" data-metric="temperature" role="button" tabindex="0"
@@ -95,18 +88,17 @@
       <div class="history-chart-wrap">
         <svg class="history-chart" id="history-chart" viewBox="0 0 720 320" role="img" aria-labelledby="chart-title chart-description">
           <title id="chart-title">Graf naměřených hodnot za posledních 24 hodin</title>
-          <desc id="chart-description">Hodinové vzorky uložené ve vybraném JSON souboru.</desc>
+          <desc id="chart-description">Hodinové vzorky uložené na sdíleném serveru.</desc>
           <g id="history-chart-content"></g>
         </svg>
         <p class="history-chart-empty is-hidden" id="history-empty">
-          Zatím není k dispozici žádná historie. Vyber soubor historie; záznamy se
-          pak budou ukládat přímo do něj.
+          Zatím není k dispozici žádná historie. Graf se začne plnit hodinovými
+          záznamy, jakmile server dostane data ze stanice.
         </p>
       </div>
       <p class="history-dialog__footnote">
-        Ukládá se nejvýše jeden vzorek za hodinu do zvoleného JSON souboru.
-        Chceš-li historii mezi zařízeními synchronizovat automaticky, vyber na
-        každém zařízení tentýž soubor v cloudově synchronizované složce.
+        Server ukládá nejvýše jeden vzorek za hodinu do společné databáze.
+        Historie je dostupná všem zařízením připojeným ke stejné aplikaci.
       </p>
     </div>
   </dialog>

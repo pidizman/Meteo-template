@@ -1,6 +1,13 @@
 # Testovací screenshoty z prohlížeče
 pocasi-*.png
 
+# SQLite historie a Python cache
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+__pycache__/
+*.py[cod]
+
 # lokální nástroje / editor
 .DS_Store
 .idea/

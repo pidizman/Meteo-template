@@ -1,56 +1,49 @@
 # Šablona zobrazení počasí (sablona-pocasi)
 
-Nadčasová šablona **HTML + CSS + vanilla JS** pro vlastní meteostanici — bez
-backendu, frameworků, build stepu a externích závislostí. Zobrazuje teplotu a
-předpřipravené karty pro vlhkost a tlak. Vítr ani stav oblohy se nezobrazují,
-protože je stanice podle zadání neměří.
+Nadčasová šablona **HTML + CSS + vanilla JS** pro vlastní meteostanici.
+Zobrazuje teplotu a předpřipravené karty pro vlhkost a tlak. Vítr ani stav
+oblohy se nezobrazují, protože je stanice podle zadání neměří.
 
-## Spuštění
+## Spuštění a sdílená historie
 
-Aplikaci můžeš hostovat jako statické soubory. Pro lokální náhled spusť:
+Pro společnou historii mezi zařízeními spusť malý API server:
 
 ```sh
-python3 -m http.server 8000
+python3 server.py --host 0.0.0.0 --port 8000
 ```
 
-Pak otevři `http://localhost:8000`. Jde pouze o statické servírování HTML/CSS/JS
-— historie se nikam na server neposílá. Pro přístup k souborům z prohlížeče je
-potřeba stránku otevřít přes HTTPS nebo localhost.
+Na počítači serveru otevři `http://localhost:8000`. Z dalších zařízení ve stejné
+síti použij `http://IP-ADRESA-SERVERU:8000`. Všechna zařízení pak zapisují a čtou
+hodinová měření ve stejné SQLite databázi, nezávisle na prohlížeči a uživatelském
+zařízení.
 
-## Historie a automatická synchronizace
+Databáze je ve výchozím stavu uložena mimo zdrojové soubory v
+`~/.local/share/sablona-pocasi/weather-history.sqlite3`. Umístění lze nastavit
+přes `--db cesta/k/historii.sqlite3` nebo proměnnou prostředí `WEATHER_DB_PATH`.
+Při hostování v cloudu nastav trvalé úložiště, jinak se databáze může ztratit při
+restartu instance.
 
-Historie se ukládá do JSON souboru, který vybereš tlačítkem **Vybrat JSON soubor**.
-Můžeš zvolit například `data/historie-pocasi.json` ve složce projektu, pokud je
-projekt v cloudově synchronizované složce. Používá se File System Access API;
-přístup k souboru musíš při prvním použití povolit. Prohlížeč si oprávnění
-zapamatuje a pak stránka automaticky ukládá nejvýše jeden vzorek za hodinu a čte
-data ze souboru.
+> API nemá autentizaci a je určené pro soukromou síť. Nevystavuj ho přímo do
+> veřejného internetu. Pro vzdálený přístup použij VPN, nebo před něj nasaď
+> HTTPS reverse proxy s autentizací.
 
-Chceš-li historii automaticky sdílet mezi zařízeními **bez backendu aplikace**:
+## Jak funguje historie
 
-1. Umísti JSON soubor historie do složky synchronizované cloudovou službou,
-   například OneDrive, Dropbox nebo iCloud Drive.
-2. Otevři aplikaci na každém zařízení a vyber tentýž synchronizovaný soubor.
-3. Povol přístup k souboru. Poté aktualizace provádí aplikace a přenos mezi
-   zařízeními zajišťuje cloudová synchronizace souboru.
-
-Tohle není přímá synchronizace mezi prohlížeči: změny se objeví až poté, co je
-synchronizuje zvolená cloudová služba. Neotvírej tentýž soubor k zápisu současně
-na mnoha zařízeních — při souběžných úpravách může cloud vytvořit konfliktní kopii.
-Historie se uchovává jen za posledních 24 hodin. Pokud aplikace neběží, vzorek
-za danou hodinu nevznikne.
-
-Zápis do souboru aktuálně podporují hlavně desktopové **Chrome a Edge**. Ostatní
-prohlížeče mohou zobrazovat aktuální data, ale automatický zápis do vybraného
-souboru nemusí podporovat. Samotné automatické sdílení bez serveru vyžaduje
-synchronizovanou složku třetí strany; bez ní je soubor pouze v jednom umístění.
+- Aplikace odesílá měření do API. Server uloží nejvýše jeden vzorek za hodinu
+  pro každé `station_id`; pokud některá hodnota v prvním vzorku chybí, doplní ji,
+  jakmile ji stanice začne posílat.
+- Záznamy starší než 24 hodin se při zápisu odstraňují. Minima, maxima a graf
+  se počítají z této sdílené historie.
+- Kliknutím na kartu (nebo Enter/mezerníkem při jejím zaměření) se otevře graf.
+- Historie začne vznikat od prvního úspěšného načtení. Pokud aplikace neběží,
+  vzorek za danou hodinu nevznikne.
 
 ## Ukázková data
 
 Pokud `CONFIG.endpointUrl` zůstane `null`, aplikace načítá výchozí hodnoty
 z [`data/demo-reading.json`](data/demo-reading.json) a mírně je obměňuje.
-Jde o smyšlená data pro ukázku, nikoli o aktuální měření. Historie se ukládá
-pod identifikátorem `DEMO-01`.
+Jde o smyšlená data pro ukázku, nikoli o aktuální měření. Při spuštěném serveru
+se ukládají do sdílené historie pod ID `DEMO-01`.
 
 ## Napojení reálné stanice
 
@@ -73,8 +66,14 @@ Stanice musí vracet JSON podle [`data/sample-reading.json`](data/sample-reading
 ```
 
 Chybějící pole nebo `null` jsou povolené. Jakmile stanice začne posílat vlhkost
-nebo tlak, karta se automaticky aktivuje. Stanice má používat stejné `station_id`
-na všech zařízeních, která zapisují do stejného JSON souboru.
+nebo tlak, karta se automaticky aktivuje. `station_id` musí být stejné na všech
+zařízeních, která mají sdílet stejnou historii. Pokud stránka a stanice nejsou
+na stejném originu, stanice musí povolit CORS.
+
+## API
+
+- `POST /api/readings` — uloží aktuální čtení do hodinového záznamu.
+- `GET /api/readings?station_id=...&hours=24` — vrátí hodinovou historii stanice.
 
 ## Licence
 
