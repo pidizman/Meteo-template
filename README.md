@@ -1,111 +1,80 @@
 # Šablona zobrazení počasí (sablona-pocasi)
 
-Nadčasová šablona **HTML + CSS + vanilla JS** pro zobrazení dat z vlastní
-meteostanice. Aktuální hodnoty jsou teplota, časem také vlhkost a tlak.
-Vítr ani stav oblohy se nezobrazují, protože je stanice podle zadání neměří.
+Nadčasová šablona **HTML + CSS + vanilla JS** pro vlastní meteostanici — bez
+backendu, frameworků, build stepu a externích závislostí. Zobrazuje teplotu a
+předpřipravené karty pro vlhkost a tlak. Vítr ani stav oblohy se nezobrazují,
+protože je stanice podle zadání neměří.
 
-## Co je v projektu
+## Spuštění
 
-```
-sablona-pocasi/
-├── index.html
-├── server.py                  statický server + sdílené API (Python standard library)
-├── README.md
-├── SPEC.md
-├── assets/
-│   ├── css/style.css
-│   └── js/
-│       ├── app.js
-│       ├── config.js
-│       ├── formatters.js
-│       ├── history-store.js   klient API, žádné lokální ukládání
-│       ├── icons.js
-│       └── providers/
-│           ├── weather-provider.js
-│           ├── reading-mapper.js
-│           ├── demo-provider.js
-│           └── station-provider.js
-└── data/
-    ├── demo-reading.json      výchozí demo hodnoty
-    └── sample-reading.json    příklad odpovědi reálné stanice
-```
-
-## Spuštění se sdílenou historií
-
-Pro historii dostupnou z více zařízení je potřeba spustit server místo
-jednoduchého statického serveru:
+Aplikaci můžeš hostovat jako statické soubory. Pro lokální náhled spusť:
 
 ```sh
-python3 server.py --host 0.0.0.0 --port 8000
+python3 -m http.server 8000
 ```
 
-Na počítači, kde server běží, otevři `http://localhost:8000`. Z jiného zařízení
-ve stejné síti otevři `http://IP-ADRESA-SERVERU:8000` (IP zjistíš v nastavení
-sítě počítače, který server hostí). Všechna zařízení pak používají stejnou
-SQLite databázi na serveru. Její výchozí umístění je
-`~/.local/share/sablona-pocasi/weather-history.sqlite3`; lze ho změnit volbou
-`--db cesta/k/historii.sqlite3` nebo proměnnou prostředí `WEATHER_DB_PATH`.
+Pak otevři `http://localhost:8000`. Jde pouze o statické servírování HTML/CSS/JS
+— historie se nikam na server neposílá. Pro přístup k souborům z prohlížeče je
+potřeba stránku otevřít přes HTTPS nebo localhost.
 
-Při nasazení na internet musí server běžet na veřejně dostupném hostiteli
-s **trvalým diskem** a ideálně za HTTPS reverse proxy. Pokud se databáze při
-restartu hostingu smaže, smaže se i historie. Přímý přístup k zápisovému API
-nechraňují uživatelské účty — server proto bez doplnění autentizace nevystavuj
-veřejně do internetu; pro vzdálený přístup použij VPN nebo zabezpečený proxy.
+## Historie a automatická synchronizace
 
-## Jak funguje historie
+Historie se ukládá do JSON souboru, který vybereš tlačítkem **Vybrat JSON soubor**.
+Můžeš zvolit například `data/historie-pocasi.json` ve složce projektu, pokud je
+projekt v cloudově synchronizované složce. Používá se File System Access API;
+přístup k souboru musíš při prvním použití povolit. Prohlížeč si oprávnění
+zapamatuje a pak stránka automaticky ukládá nejvýše jeden vzorek za hodinu a čte
+data ze souboru.
 
-- Každé načtení pošle aktuální čtení na server. Server uchovává nejvýše jeden
-  vzorek za hodinu a podle identifikátoru stanice sdílí ho mezi zařízeními.
-- Záznamy starší než 24 hodin se průběžně mažou. Min/max i graf se počítají
-  z měření, která server skutečně uložil.
-- Kliknutím na kartu (nebo Enter/mezerníkem při jejím zaměření) se otevře graf.
-- Historie se začne tvořit až od prvního úspěšného načtení; žádná zpětná data
-  nejsou. Pokud aplikace neběží nebo server není dostupný, nové měření se neuloží.
-- Historie je nyní **globální pro daný server a ID stanice**, ne pro celý internet.
-  Zařízení musí používat stejnou adresu aplikace/API a stejné `station_id`.
+Chceš-li historii automaticky sdílet mezi zařízeními **bez backendu aplikace**:
 
-## Demo data
+1. Umísti JSON soubor historie do složky synchronizované cloudovou službou,
+   například OneDrive, Dropbox nebo iCloud Drive.
+2. Otevři aplikaci na každém zařízení a vyber tentýž synchronizovaný soubor.
+3. Povol přístup k souboru. Poté aktualizace provádí aplikace a přenos mezi
+   zařízeními zajišťuje cloudová synchronizace souboru.
 
-Bez endpointu (`CONFIG.endpointUrl = null`) načte `DemoProvider` výchozí hodnoty
-z [`data/demo-reading.json`](data/demo-reading.json) a mírně je obmění při
-načítání. Jsou smyšlené, nikoli aktuální místní měření. Pokud je server spuštěný,
-i demo vzorky se ukládají do sdílené historie pod ID `DEMO-01`.
+Tohle není přímá synchronizace mezi prohlížeči: změny se objeví až poté, co je
+synchronizuje zvolená cloudová služba. Neotvírej tentýž soubor k zápisu současně
+na mnoha zařízeních — při souběžných úpravách může cloud vytvořit konfliktní kopii.
+Historie se uchovává jen za posledních 24 hodin. Pokud aplikace neběží, vzorek
+za danou hodinu nevznikne.
 
-## Jak napojit reálnou stanici
+Zápis do souboru aktuálně podporují hlavně desktopové **Chrome a Edge**. Ostatní
+prohlížeče mohou zobrazovat aktuální data, ale automatický zápis do vybraného
+souboru nemusí podporovat. Samotné automatické sdílení bez serveru vyžaduje
+synchronizovanou složku třetí strany; bez ní je soubor pouze v jednom umístění.
 
-1. Nastav `endpointUrl` v [`assets/js/config.js`](assets/js/config.js), například:
+## Ukázková data
 
-   ```js
-   endpointUrl: 'http://adresa-stanice/api/reading',
-   ```
+Pokud `CONFIG.endpointUrl` zůstane `null`, aplikace načítá výchozí hodnoty
+z [`data/demo-reading.json`](data/demo-reading.json) a mírně je obměňuje.
+Jde o smyšlená data pro ukázku, nikoli o aktuální měření. Historie se ukládá
+pod identifikátorem `DEMO-01`.
 
-2. Stanice musí vracet JSON ve tvaru `data/sample-reading.json`:
+## Napojení reálné stanice
 
-   ```json
-   {
-     "station_id": "MOJE-STANICE-01",
-     "observed_at": "2026-11-29T14:32:00+01:00",
-     "temperature_c": 6.4,
-     "humidity_pct": null,
-     "pressure_hpa": null
-   }
-   ```
+V `assets/js/config.js` nastav `endpointUrl`, například:
 
-   Chybějící pole nebo `null` jsou povolené. Jakmile stanice začne posílat
-   vlhkost či tlak, karta se automaticky aktivuje. `station_id` musí být stejné
-   na všech zařízeních, která mají sdílet stejnou historii.
+```js
+endpointUrl: 'http://adresa-stanice/api/reading',
+```
 
-3. Pokud stránka a stanice nejsou na stejném originu, stanice musí povolit CORS.
-   Čtení stanice probíhá v prohlížeči; sdílenou historii ukládá server aplikace.
+Stanice musí vracet JSON podle [`data/sample-reading.json`](data/sample-reading.json):
 
-## API
+```json
+{
+  "station_id": "MOJE-STANICE-01",
+  "observed_at": "2026-11-29T14:32:00+01:00",
+  "temperature_c": 6.4,
+  "humidity_pct": null,
+  "pressure_hpa": null
+}
+```
 
-- `POST /api/readings` — uloží aktuální čtení do hodinového záznamu stanice.
-- `GET /api/readings?station_id=...&hours=24` — vrátí její hodinové záznamy.
-
-API běží na stejném originu jako stránka. Pokud frontend hostuješ zvlášť, nastav
-v `config.js` `historyApiUrl` na cestu reverse proxy, která API zpřístupní pod
-stejným originem.
+Chybějící pole nebo `null` jsou povolené. Jakmile stanice začne posílat vlhkost
+nebo tlak, karta se automaticky aktivuje. Stanice má používat stejné `station_id`
+na všech zařízeních, která zapisují do stejného JSON souboru.
 
 ## Licence
 

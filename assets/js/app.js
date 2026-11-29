@@ -6,7 +6,7 @@
 
 import { CONFIG } from './config.js';
 import { PLACEHOLDER, formatObservedAt, formatValue } from './formatters.js';
-import { getHourlyReadings, saveReading } from './history-store.js';
+import { connectHistoryFile, getHourlyReadings, saveReading } from './history-store.js';
 import { metricIconSvg } from './icons.js';
 import { DemoProvider } from './providers/demo-provider.js';
 import { StationProvider } from './providers/station-provider.js';
@@ -42,10 +42,13 @@ const LOAD_ERROR_NOTE = 'Načtení se nezdařilo';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CHART = Object.freeze({ width: 720, height: 320, left: 68, right: 20, top: 24, bottom: 52 });
 
-/** Sdílené hodinové vzorky načtené z API pro aktivní stanici. */
+/** Hodinové vzorky načtené ze zvoleného souboru pro aktivní stanici. */
 let hourlyReadings = [];
 let activeStationId = 'default';
+let latestReading = null;
 let historyError = false;
+let historyReady = false;
+let historyMessage = '';
 
 /**
  * Stavový indikátor + čas poslední aktualizace.
@@ -138,10 +141,15 @@ function historyFor(metricId) {
 function renderHistoryRanges() {
   const status = document.getElementById('history-status');
   if (status) {
-    status.textContent = historyError
-      ? 'Sdílená historie není dostupná — hodnoty se zobrazují, ale historii nelze načíst ani uložit.'
-      : 'Historie se synchronizuje se serverem a je dostupná na ostatních zařízeních.';
-    status.classList.toggle('history-status--error', historyError);
+    const supported = typeof window.showSaveFilePicker === 'function';
+    status.textContent = !supported
+      ? 'Automatické ukládání do JSON souboru vyžaduje Chrome nebo Edge. V prohlížeči teď není podporováno.'
+      : historyMessage
+        ? historyMessage
+        : historyReady
+          ? 'Historie se ukládá do JSON souboru. Pro sdílení mezi zařízeními použij soubor v synchronizované cloudové složce.'
+          : 'Vyber JSON soubor historie. Pro synchronizaci mezi zařízeními ho umísti do sdílené cloudové složky.';
+    status.classList.toggle('history-status--error', historyError || !supported);
   }
   for (const metric of METRICS) {
     renderRange(metric, historyFor(metric.id));
@@ -157,9 +165,11 @@ function renderRange(metric, history) {
 
   if (history.length === 0) {
     range.textContent = '24 h · min – · max –';
-    count.textContent = historyError
-      ? 'Historie serveru nedostupná'
-      : 'Graf za 24 h · zatím bez měření';
+    count.textContent = historyError && historyReady
+      ? 'Soubor historie nedostupný'
+      : historyReady
+        ? 'Graf za 24 h · zatím bez měření'
+        : 'Vyber soubor pro graf';
     return;
   }
 
@@ -199,13 +209,17 @@ function openHistory(metricId) {
   plot.replaceChildren();
   const stats = history.length > 0
     ? `Minimum ${formatValue(Math.min(...history.map((point) => point.value)), metric.digits)} ${metric.unit} · maximum ${formatValue(Math.max(...history.map((point) => point.value)), metric.digits)} ${metric.unit} · ${formatHourlyCount(history.length)}`
-    : historyError
-      ? 'Sdílenou historii se nepodařilo načíst ze serveru.'
-      : 'Za posledních 24 hodin zatím není uložené žádné měření.';
+    : historyError && historyReady
+      ? 'Historický soubor se nepodařilo přečíst.'
+      : !historyReady
+        ? 'Nejdřív vyber JSON soubor pro historii.'
+        : 'Za posledních 24 hodin zatím není uložené žádné měření.';
   summary.textContent = stats;
-  empty.textContent = historyError
-    ? 'Historie serveru je momentálně nedostupná. Aktuální hodnoty zůstávají zobrazené a aplikace se o synchronizaci pokusí znovu.'
-    : 'Zatím není k dispozici žádná historie. Graf se začne plnit hodinovými záznamy, když bude stránka otevřená a dostane data ze stanice.';
+  empty.textContent = historyError && historyReady
+    ? 'Přístup k souboru historie není dostupný. Znovu vyber soubor a potvrď oprávnění.'
+    : !historyReady
+      ? 'Vyber JSON soubor historie. Pokud ho umístíš do cloudově synchronizované složky, můžeš ho používat i na dalších zařízeních.'
+      : 'Zatím není k dispozici žádná historie. Soubor se bude doplňovat hodinovými záznamy, když bude stránka otevřená a dostane data ze stanice.';
   empty.classList.toggle('is-hidden', history.length > 0);
   chart.classList.toggle('is-hidden', history.length === 0);
 
@@ -281,7 +295,7 @@ function svgElement(name, attributes, text = '') {
   return element;
 }
 
-/** Načte aktuální měření a synchronizuje ho se sdíleným serverem. */
+/** Načte aktuální měření a uloží ho do zvoleného JSON souboru. */
 async function refresh(provider) {
   try {
     const reading = await provider.fetchReading();
@@ -291,15 +305,19 @@ async function refresh(provider) {
       historyError = false;
     }
     activeStationId = stationId;
+    latestReading = reading;
     renderReading(reading);
 
     try {
-      await saveReading(reading, CONFIG.historyApiUrl);
-      hourlyReadings = await getHourlyReadings(activeStationId, CONFIG.historyApiUrl);
+      await saveReading(reading);
+      hourlyReadings = await getHourlyReadings(activeStationId);
       historyError = false;
+      historyReady = true;
+      historyMessage = '';
     } catch (error) {
-      historyError = true;
-      console.warn('[pocasi] Synchronizace historie selhala:', error);
+      const fileNotSelected = error.message.startsWith('Nejdřív vyber JSON soubor');
+      historyError = !fileNotSelected;
+      historyMessage = fileNotSelected ? '' : `Historii se nepodařilo uložit: ${error.message}`;
     }
     renderHistoryRanges();
   } catch (error) {
@@ -340,6 +358,39 @@ export function init() {
       }
     });
   }
+
+  const historyButton = document.getElementById('history-file-button');
+  historyButton?.addEventListener('click', async () => {
+    if (typeof window.showSaveFilePicker !== 'function') {
+      historyError = true;
+      renderHistoryRanges();
+      return;
+    }
+
+    const originalText = historyButton.textContent;
+    historyButton.disabled = true;
+    historyButton.textContent = 'Otevírám soubor…';
+    try {
+      await connectHistoryFile();
+      historyError = false;
+      historyReady = true;
+      historyMessage = '';
+      if (latestReading) {
+        await saveReading(latestReading);
+      }
+      hourlyReadings = await getHourlyReadings(activeStationId);
+      renderHistoryRanges();
+    } catch (error) {
+      if (error?.name !== 'AbortError') {
+        historyError = true;
+        historyMessage = error.message;
+        renderHistoryRanges();
+      }
+    } finally {
+      historyButton.disabled = false;
+      historyButton.textContent = originalText;
+    }
+  });
 
   document.getElementById('history-close')?.addEventListener('click', () => {
     document.getElementById('history-dialog')?.close();

@@ -17,7 +17,6 @@ nehlásí.
 ```
 sablona-pocasi/
 ├── index.html
-├── server.py                  statický server + SQLite API
 ├── README.md
 ├── SPEC.md                    (tento soubor)
 ├── assets/
@@ -79,6 +78,8 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
   - `<time id="last-updated">` — poslední aktualizace (JS doplní `datetime` i text).
 - `<main>`:
   - `<noscript>` upozornění,
+  - `.history-toolbar` s `#history-status` a tlačítkem `#history-file-button`
+    pro výběr/znovupovolení sdíleného JSON souboru,
   - `<h2 class="metrics-heading" id="metrics-heading">`,
   - `<section class="metrics" id="metrics">` s `<article class="metric-card">`
     pro každý metrik — `id="metric-<id>"`, `data-metric="<id>"`. Vnitřek karty:
@@ -92,7 +93,7 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
     - `<p id="history-count-<id>">` — viditelný pokyn, že karta otevře graf
     - Karta je klávesnicí ovladatelná (`role="button"`, `tabindex="0"`) a otevírá `#history-dialog`.
     - Nejsou-li aktuální data, karta má navíc třídu `metric-card--unavailable`.
-  - `#history-dialog` — přístupný nativní dialog s SVG grafem, souhrnem min/max a informací o sdílené serverové historii.
+  - `#history-dialog` — přístupný nativní dialog s SVG grafem, souhrnem min/max a informací o historii ve vybraném JSON souboru.
 - Žádný footer; stránka ukazuje data, min/max a grafy.
 
 ## Kontrakty JS (ES moduly, bez závislostí)
@@ -102,7 +103,6 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
   export const CONFIG = {
     endpointUrl: null,                        // URL reálné stanice; null ⇒ DEMO
     demoDataUrl: './data/demo-reading.json',  // ukázková data
-    historyApiUrl: '/api/readings',            // sdílené serverové API
     refreshIntervalMs: 60_000,
     requestTimeoutMs: 5_000,
     stationName: 'Moje meteostanice',
@@ -126,15 +126,15 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
 - `icons.js`: `export function metricIconSvg(metricId)` — vrací inline SVG
   string pro danou metriku (žádné externí soubory, pro neznámé id univerzální
   ikona).
-- `history-store.js`: klient API pro POST aktuálního čtení a GET hodinové
-  historie ze serveru; neukládá data do `localStorage`.
-- `server.py`: standardní knihovnou Pythonu obsluhuje statické soubory i
-  `/api/readings`; SQLite deduplikuje vzorky po hodinách podle `station_id` a
-  vrací posledních 24 hodin všem zařízením připojeným ke stejnému serveru.
+- `history-store.js`: zapisuje hodinové vzorky do uživatelem vybraného JSON
+  souboru přes File System Access API; handle souboru si zapamatuje v IndexedDB.
+  JSON soubor je přenositelný a může být synchronizován cloudovou složkou třetí
+  strany; aplikace sama nemá backend ani automatické sdílení bez této služby.
 - `app.js`: inicializace provideru dle `CONFIG.endpointUrl` (null ⇒ Demo),
-  periodická aktualizace, synchronizace se serverem, výpočet min/max, přístupné
-  vykreslení SVG grafu v dialogu a ošetření chyb. Public entry point `init()`
-  se volá na konci souboru (skript je `type="module"`, DOM je tedy připraven).
+  periodická aktualizace, ukládání a načítání hodinové historie ze souboru,
+  výpočet min/max, přístupné vykreslení SVG grafu v dialogu a ošetření chyb.
+  Public entry point `init()` se volá na konci souboru (skript je `type="module"`,
+  DOM je tedy připraven).
 
 ## Kontrakty CSS (`assets/css/style.css`)
 
