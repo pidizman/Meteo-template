@@ -24,6 +24,7 @@ sablona-pocasi/
 │       ├── app.js              registr METRICS, render, periodická aktualizace
 │       ├── config.js           CONFIG (endpoint, intervaly, název stanice)
 │       ├── formatters.js       Intl formátování čísel a časů (cs-CZ)
+│       ├── history-store.js     hodinová historie v localStorage (24 h)
 │       ├── icons.js            inline SVG ikony metrik
 │       └── providers/
 │           ├── weather-provider.js   abstractní třída + typedef
@@ -85,6 +86,18 @@ JavaScriptu (progresivní enhancement).
    `*`). Jinak požadavek zablokuje prohlížeč — app to oznámí červeným stavem a
    textem „Načtení se nezdařilo" u poslední aktualizace. Požadavek má zabudovaný
    timeout (`CONFIG.requestTimeoutMs`).
+
+## Minima, maxima a hodinový graf
+
+Každá karta ukazuje minimum a maximum z naměřených vzorků za posledních 24 hodin.
+Kliknutím na kartu (nebo jejím otevřením klávesou Enter/mezerník) se zobrazí
+modální okno s grafem. Vzorky se ukládají nejvýše jednou za hodinu do `localStorage`
+v tomto prohlížeči; při další návštěvě na stejném zařízení zůstanou dostupné.
+Nejde o serverovou ani sdílenou historii a prohlížeč ji může smazat.
+
+Historie se začne plnit až od prvního načtení stránky, kdy jsou data k dispozici.
+Protože nyní jsou demo hodnoty smyšlené, i jejich graf je jen demonstrace.
+Pokud stránka nebo zařízení neběží, záznam za danou hodinu nevznikne.
 
 ## Jak doplnit vlhkost / tlak
 

@@ -26,6 +26,7 @@ sablona-pocasi/
 │       ├── app.js
 │       ├── config.js
 │       ├── formatters.js
+│       ├── history-store.js
 │       ├── icons.js
 │       └── providers/
 │           ├── weather-provider.js
@@ -86,8 +87,12 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
     - `<p class="metric-card__value" id="value-<id>">–<span class="metric-card__unit">unit</span></p>`
       (jednotka jako vnořený `<span>`, aby šla stylovat zvlášť)
     - `<p class="metric-card__note" id="note-<id>">` — poznámka / důvod nedostatku dat
-    - Nejsou-li data, karta má navíc třídu `metric-card--unavailable`.
-- Žádný footer ani jiné dekorace — stránka ukazuje data a nic víc.
+    - `<p id="range-<id>">` — minimum a maximum z dostupné historie 24 h
+    - `<p id="history-count-<id>">` — viditelný pokyn, že karta otevře graf
+    - Karta je klávesnicí ovladatelná (`role="button"`, `tabindex="0"`) a otevírá `#history-dialog`.
+    - Nejsou-li aktuální data, karta má navíc třídu `metric-card--unavailable`.
+  - `#history-dialog` — přístupný nativní dialog s SVG grafem, souhrnem min/max a popisem omezení lokální historie.
+- Žádný footer; stránka ukazuje data, min/max a grafy.
 
 ## Kontrakty JS (ES moduly, bez závislostí)
 
@@ -119,11 +124,13 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
 - `icons.js`: `export function metricIconSvg(metricId)` — vrací inline SVG
   string pro danou metriku (žádné externí soubory, pro neznámé id univerzální
   ikona).
+- `history-store.js`: hodinový archiv v `localStorage`, jeden vzorek na hodinu,
+  automatické odstranění starších než 24 hodin; bezpečné selhání, pokud úložiště
+  není dostupné. Data jsou pouze v aktuálním prohlížeči.
 - `app.js`: inicializace provideru dle `CONFIG.endpointUrl` (null ⇒ Demo),
-  periodická aktualizace (`setInterval`), ošetření chyb (přepnutí statusu,
-  poznámka), naplnění karet podle registru `METRICS`.
-  Public entry point: `init()` — volán na konci souboru (skript je `type="module"`,
-  DOM je tedy připraven).
+  periodická aktualizace, archivace, výpočet min/max, přístupné vykreslení SVG
+  grafu v dialogu a ošetření chyb. Public entry point `init()` se volá na konci
+  souboru (skript je `type="module"`, DOM je tedy připraven).
 
 ## Kontrakty CSS (`assets/css/style.css`)
 
