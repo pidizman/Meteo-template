@@ -1,0 +1,9 @@
+{
+  "station_id": "MOJE-STANICE-01",
+  "observed_at": "2026-11-29T14:32:00+01:00",
+  "temperature_c": 6.4,
+  "humidity_pct": null,
+  "pressure_hpa": null,
+  "wind_speed_ms": null,
+  "condition": null
+}

@@ -1,0 +1,7 @@
+# Testovací screenshoty z prohližeče
+pocasi-*.png
+
+# lokální nástroje / editor
+.DS_Store
+.idea/
+.vscode/
