@@ -54,29 +54,42 @@ docker run -d --name weather-station \
   weather-station:latest
 ```
 
-## Kubernetes
+## Kubernetes / Rancher
 
-V `k8s/weather-station.yaml` jsou Deployment s **jednou replikou**, Service a
-PVC pro `/data`. SQLite je záměrně provozována jako single-writer: nezvyšuj
-Deployment na více replik. PVC musí mít funkční StorageClass ve svém clusteru.
+`k8s/weather-station.yaml` obsahuje PVC, Deployment s **jednou replikou** a
+Service. SQLite je single-writer — Deployment neškáluj na více replik.
+Manifesty míří do namespace `weather`.
+
+### Příprava v Rancheru
+
+1. V cílovém clusteru vytvoř nebo vyber Project a v něm namespace **`weather`**.
+   Namespace nevytvářím v importovaném YAML, aby byl správně přiřazený k Projectu.
+2. V namespace vytvoř Secret **`weather-station-api`** s klíčem
+   **`ingest-api-token`**. Token vygeneruj mimo repozitář, například:
+   `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
+3. Ověř, že cluster má výchozí StorageClass. PVC požaduje `1Gi` a použije ji;
+   pokud nemáš defaultní StorageClass, nastav v manifestu `storageClassName`.
+4. Zkontroluj image v manifestu. Výchozí je veřejný
+   `ghcr.io/pidizman/meteo-template:main`; pokud používáš vlastní image, změň ji
+   a případně nastav `imagePullSecrets`.
+5. V Cluster Exploreru importuj `k8s/weather-station.yaml` jako Kubernetes YAML.
+   Vytvoří PVC, Deployment a Service. Stejný manifest lze nasadit přes
+   `kubectl apply -f k8s/weather-station.yaml`.
+
+Příklad nasazení přes `kubectl`:
 
 ```sh
-# Vytvoř token mimo repozitář a ulož ho jako Kubernetes Secret.
-TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 kubectl create namespace weather
+TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 kubectl -n weather create secret generic weather-station-api \
   --from-literal=ingest-api-token="$TOKEN"
-
-# Sestav image, pushni ho do svého registry a uprav image v manifestu.
-docker build -t registry.example.com/weather-station:1.0 .
-docker push registry.example.com/weather-station:1.0
-kubectl -n weather apply -f k8s/weather-station.yaml
+kubectl apply -f k8s/weather-station.yaml
 ```
 
 Pro přístup z Home Assistantu/ESPHome mimo cluster nastav Ingress nebo jiný
 vstupní bod s HTTPS; příklad je v `k8s/ingress.example.yaml`. Uprav hostname,
-Ingress controller a TLS secret podle svého clusteru. Token neposílej přes
-nešifrované veřejné HTTP.
+TLS secret a případně `ingressClassName` podle Ingress controlleru v clusteru.
+Token neposílej přes nešifrované veřejné HTTP.
 
 **Záloha:** pravidelně zálohuj SQLite soubor z PVC. Ztráta PVC znamená ztrátu
 historie; samotné opětovné vytvoření Podu databázi obnoví, pokud PVC zůstalo.
