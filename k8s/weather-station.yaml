@@ -33,7 +33,7 @@ spec:
         fsGroup: 10001
       containers:
         - name: weather-station
-          image: weather-station:latest
+          image: ghcr.io/pidizman/meteo-template:main
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
