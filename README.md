@@ -1,79 +1,129 @@
-# Šablona zobrazení počasí (sablona-pocasi)
+# Meteostanice — dashboard a ingest API
 
-Nadčasová šablona **HTML + CSS + vanilla JS** pro vlastní meteostanici.
-Zobrazuje teplotu a předpřipravené karty pro vlhkost a tlak. Vítr ani stav
-oblohy se nezobrazují, protože je stanice podle zadání neměří.
+Backend přijímá hodinová měření z Home Assistantu nebo přímo z ESPHome, ukládá
+je do SQLite a poskytuje je existujícímu dashboardu. Kód backendu používá jen
+standardní knihovnu Pythonu; databáze je soubor na perzistentním svazku.
 
-## Spuštění a sdílená historie
+## Datový tok
 
-Pro společnou historii mezi zařízeními spusť malý API server:
+```text
+ESPHome senzory → Home Assistant → POST /api/ingest
+                              ↘ (nebo ESPHome http_request přímo)
+API → SQLite na persistent volume → Dashboard (aktuální hodnoty + graf 24 h)
+```
+
+Každý požadavek vyžaduje Bearer token. API uloží aktuální hodnoty do tabulky
+posledního měření a současně udržuje nejvýše jeden historický vzorek za hodinu
+pro dané `station_id`. Historie se nemaže po 24 hodinách; dashboard si pro graf
+vyžádá posledních 24 hodin. To znamená přibližně 8 760 řádků na stanici a rok.
+
+## Lokální spuštění
 
 ```sh
-python3 server.py --host 0.0.0.0 --port 8000
+export INGEST_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python3 server.py --host 0.0.0.0 --port 8000 --db ./weather-history.sqlite3
 ```
 
-Na počítači serveru otevři `http://localhost:8000`. Z dalších zařízení ve stejné
-síti použij `http://IP-ADRESA-SERVERU:8000`. Všechna zařízení pak zapisují a čtou
-hodinová měření ve stejné SQLite databázi, nezávisle na prohlížeči a uživatelském
-zařízení.
+- Dashboard: `http://localhost:8000`
+- Health: `http://localhost:8000/healthz`
+- Příjem měření: `POST http://localhost:8000/api/ingest`
+- Aktuální hodnoty: `GET /api/latest?station_id=weather-station-01`
+- Historie: `GET /api/readings?station_id=weather-station-01&hours=24`
 
-Databáze je ve výchozím stavu uložena mimo zdrojové soubory v
-`~/.local/share/sablona-pocasi/weather-history.sqlite3`. Umístění lze nastavit
-přes `--db cesta/k/historii.sqlite3` nebo proměnnou prostředí `WEATHER_DB_PATH`.
-Při hostování v cloudu nastav trvalé úložiště, jinak se databáze může ztratit při
-restartu instance.
+Prozatímní ukázkový dashboard lze zapnout nastavením `endpointUrl: null` v
+`assets/js/config.js`. Ve výchozím stavu stránka čte aktuální hodnoty z backendu
+pro `weather-station-01`. Při změně ID uprav `CONFIG.stationId` i `station_id`
+v `CONFIG.endpointUrl` v `assets/js/config.js`.
 
-> API nemá autentizaci a je určené pro soukromou síť. Nevystavuj ho přímo do
-> veřejného internetu. Pro vzdálený přístup použij VPN, nebo před něj nasaď
-> HTTPS reverse proxy s autentizací.
+## Docker
 
-## Jak funguje historie
+Databázi nedáváme do image: při aktualizaci image by se ztratila. Image obsahuje
+API a dashboard; `/data` je připojený perzistentní svazek, v němž SQLite soubor
+přežije restart kontejneru.
 
-- Aplikace odesílá měření do API. Server uloží nejvýše jeden vzorek za hodinu
-  pro každé `station_id`; pokud některá hodnota v prvním vzorku chybí, doplní ji,
-  jakmile ji stanice začne posílat.
-- Záznamy starší než 24 hodin se při zápisu odstraňují. Minima, maxima a graf
-  se počítají z této sdílené historie.
-- Kliknutím na kartu (nebo Enter/mezerníkem při jejím zaměření) se otevře graf.
-- Historie začne vznikat od prvního úspěšného načtení. Pokud aplikace neběží,
-  vzorek za danou hodinu nevznikne.
-
-## Ukázková data
-
-Pokud `CONFIG.endpointUrl` zůstane `null`, aplikace načítá výchozí hodnoty
-z [`data/demo-reading.json`](data/demo-reading.json) a mírně je obměňuje.
-Jde o smyšlená data pro ukázku, nikoli o aktuální měření. Při spuštěném serveru
-se ukládají do sdílené historie pod ID `DEMO-01`.
-
-## Napojení reálné stanice
-
-V `assets/js/config.js` nastav `endpointUrl`, například:
-
-```js
-endpointUrl: 'http://adresa-stanice/api/reading',
+```sh
+docker build -t weather-station:latest .
+export INGEST_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+docker volume create weather-history
+docker run -d --name weather-station \
+  --restart unless-stopped \
+  -p 8000:8000 \
+  -e INGEST_API_TOKEN \
+  -e WEATHER_DB_PATH=/data/weather-history.sqlite3 \
+  --mount source=weather-history,target=/data \
+  weather-station:latest
 ```
 
-Stanice musí vracet JSON podle [`data/sample-reading.json`](data/sample-reading.json):
+## Kubernetes
+
+V `k8s/weather-station.yaml` jsou Deployment s **jednou replikou**, Service a
+PVC pro `/data`. SQLite je záměrně provozována jako single-writer: nezvyšuj
+Deployment na více replik. PVC musí mít funkční StorageClass ve svém clusteru.
+
+```sh
+# Vytvoř token mimo repozitář a ulož ho jako Kubernetes Secret.
+TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+kubectl create namespace weather
+kubectl -n weather create secret generic weather-station-api \
+  --from-literal=ingest-api-token="$TOKEN"
+
+# Sestav image, pushni ho do svého registry a uprav image v manifestu.
+docker build -t registry.example.com/weather-station:1.0 .
+docker push registry.example.com/weather-station:1.0
+kubectl -n weather apply -f k8s/weather-station.yaml
+```
+
+Pro přístup z Home Assistantu/ESPHome mimo cluster nastav Ingress nebo jiný
+vstupní bod s HTTPS; příklad je v `k8s/ingress.example.yaml`. Uprav hostname,
+Ingress controller a TLS secret podle svého clusteru. Token neposílej přes
+nešifrované veřejné HTTP.
+
+**Záloha:** pravidelně zálohuj SQLite soubor z PVC. Ztráta PVC znamená ztrátu
+historie; samotné opětovné vytvoření Podu databázi obnoví, pokud PVC zůstalo.
+
+## Odesílání z Home Assistantu / ESPHome
+
+Požadavek na ingest má tvar:
 
 ```json
 {
-  "station_id": "MOJE-STANICE-01",
-  "observed_at": "2026-11-29T14:32:00+01:00",
-  "temperature_c": 6.4,
-  "humidity_pct": null,
-  "pressure_hpa": null
+  "station_id": "weather-station-01",
+  "temperature_c": 21.7,
+  "humidity_pct": 48.2,
+  "pressure_hpa": 1012.4
 }
 ```
 
-Chybějící pole nebo `null` jsou povolené. Jakmile stanice začne posílat vlhkost
-nebo tlak, karta se automaticky aktivuje. `station_id` musí být stejné na všech
-zařízeních, která mají sdílet stejnou historii. Pokud stránka a stanice nejsou
-na stejném originu, stanice musí povolit CORS.
+Hodnoty, které čidlo ještě neměří, mohou být `null`. Token se posílá v hlavičce
+`Authorization: Bearer …`.
 
-## API
+### Home Assistant automation
 
-- `POST /api/readings` — uloží aktuální čtení do hodinového záznamu.
-- `GET /api/readings?station_id=...&hours=24` — vrátí hodinovou historii stanice.
+Vlož obsah `examples/home-assistant-automation.yaml` do své konfigurace,
+nahraď názvy `sensor.meteostanice_*` svými ESPHome entitami a do `secrets.yaml`
+dej URL a token:
+
+```yaml
+weather_api_url: "https://weather.example.com/api/ingest"
+weather_api_authorization: "Bearer SEM_VLOZ_TOKEN"
+```
+
+Ukázková automatizace posílá data každou hodinu v celou. V `rest_command`
+jsou Jinja šablony, které při nedostupném čidle pošlou `null`, nikoli nulu.
+
+### ESPHome přímo
+
+Pokud chceš posílat data přímo z ESPHome bez automatizace Home Assistantu,
+použij ukázku `examples/esphome-http-request.yaml`. Doplň ID svých senzorů,
+URL backendu a `weather_api_authorization` do ESPHome `secrets.yaml`. Při použití
+HTTPS nech ověřování certifikátu zapnuté.
+
+## Napojení dashboardu
+
+`CONFIG.endpointUrl` v `assets/js/config.js` ukazuje na `/api/latest` a
+`CONFIG.historyApiUrl` na `/api/readings`. Oba endpointy běží na stejném originu
+jako dashboard, takže prohlížeč nepotřebuje přístupový ingest token. Token zůstává
+jen v Home Assistantu/ESPHome a jako Kubernetes Secret.
 
 ## Licence
 

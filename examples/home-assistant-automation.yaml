@@ -1,0 +1,32 @@
+# Do secrets.yaml vlož:
+# weather_api_url: "https://weather.example.com/api/ingest"
+# weather_api_authorization: "Bearer SEM_VLOZ_TOKEN"
+#
+# Nahraď entity_id názvy svých ESPHome senzorů.
+rest_command:
+  weather_station_ingest:
+    url: !secret weather_api_url
+    method: POST
+    headers:
+      Authorization: !secret weather_api_authorization
+      accept: application/json
+    content_type: "application/json"
+    payload: >-
+      {% set temperature = states('sensor.meteostanice_teplota') %}
+      {% set humidity = states('sensor.meteostanice_vlhkost') %}
+      {% set pressure = states('sensor.meteostanice_tlak') %}
+      {
+        "station_id": "weather-station-01",
+        "temperature_c": {{ temperature | float if is_number(temperature) else 'null' }},
+        "humidity_pct": {{ humidity | float if is_number(humidity) else 'null' }},
+        "pressure_hpa": {{ pressure | float if is_number(pressure) else 'null' }}
+      }
+
+automation:
+  - alias: Odeslat hodinové měření meteostanice
+    triggers:
+      - trigger: time_pattern
+        minutes: "0"
+    actions:
+      - action: rest_command.weather_station_ingest
+    mode: single

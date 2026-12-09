@@ -17,9 +17,18 @@ nehlásí.
 ```
 sablona-pocasi/
 ├── index.html
-├── server.py                  statické soubory + API + SQLite
+├── server.py                  statické soubory + ingest API + SQLite
+├── Dockerfile
 ├── README.md
 ├── SPEC.md                    (tento soubor)
+├── k8s/
+│   ├── weather-station.yaml    Deployment, Service, PVC
+│   └── ingress.example.yaml
+├── examples/
+│   ├── esphome-http-request.yaml
+│   └── home-assistant-automation.yaml
+├── tests/
+│   └── test_server.py
 ├── assets/
 │   ├── css/
 │   │   └── style.css
@@ -101,8 +110,9 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
 - `config.js`:
   ```js
   export const CONFIG = {
-    endpointUrl: null,                        // URL reálné stanice; null ⇒ DEMO
-    demoDataUrl: './data/demo-reading.json',  // ukázková data
+    endpointUrl: '/api/latest?station_id=weather-station-01',
+    stationId: 'weather-station-01',
+    demoDataUrl: './data/demo-reading.json',  // null endpointUrl ⇒ DEMO
     historyApiUrl: '/api/readings',            // sdílené API serveru
     refreshIntervalMs: 60_000,
     requestTimeoutMs: 5_000,
@@ -127,15 +137,32 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
 - `icons.js`: `export function metricIconSvg(metricId)` — vrací inline SVG
   string pro danou metriku (žádné externí soubory, pro neznámé id univerzální
   ikona).
-- `history-store.js`: klient endpointů POST a GET pro sdílenou historii.
-- `server.py`: Python standard library obsluhuje stránku a `/api/readings`;
-  SQLite deduplikuje vzorky podle `station_id` a hodinového bucketu a vrací
-  posledních 24 hodin všem zařízením připojeným ke stejnému serveru.
+- `history-store.js`: klient GET endpointu `/api/readings` pro historii.
+- `server.py`: Python standard library obsluhuje dashboard, `/api/latest`,
+  `/api/readings`, `/api/ingest` a `/healthz`. Ingest vyžaduje Bearer token z
+  `INGEST_API_TOKEN`. SQLite uchovává aktuální hodnotu i jeden vzorek za hodinu
+  pro každé `station_id`.
+- `Dockerfile`: image s neprivilegovaným uživatelem; `/data` je mount pro SQLite.
+- `k8s/weather-station.yaml`: single-replica Deployment, PVC a interní Service.
+  SQLite nasazení se škáluje jednou replikou.
+- `examples/`: ukázka přímého `http_request.post` z ESPHome a ukázka
+  Home Assistant `rest_command`/automatizace.
 - `app.js`: inicializace provideru dle `CONFIG.endpointUrl` (null ⇒ Demo),
-  periodická aktualizace, synchronizace historie, výpočet min/max, přístupné
+  periodická aktualizace, načítání historie, výpočet min/max, přístupné
   vykreslení SVG grafu v dialogu a ošetření chyb.
   Public entry point `init()` se volá na konci souboru (skript je `type="module"`,
   DOM je tedy připraven).
+
+## Backend a ingest
+
+- `POST /api/ingest` přijímá JSON `station_id`, `temperature_c`,
+  `humidity_pct`, `pressure_hpa`; každá číselná hodnota může být `null`.
+  Požadavek vyžaduje `Authorization: Bearer <INGEST_API_TOKEN>`.
+- `GET /api/latest?station_id=...` vrací raw payload kompatibilní s mapperem.
+- `GET /api/readings?station_id=...&hours=24` vrací hodinové vzorky.
+- SQLite soubor je mimo image, na `/data/weather-history.sqlite3`; v Kubernetes
+  je `/data` připojeno k PVC. Deployment musí zůstat na jedné replice.
+- `GET /healthz` kontroluje dostupnost databáze.
 
 ## Kontrakty CSS (`assets/css/style.css`)
 

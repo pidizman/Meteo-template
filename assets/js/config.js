@@ -9,6 +9,7 @@
  *
  * @type {{
  *   endpointUrl: ?string,
+ *   stationId: string,
  *   demoDataUrl: string,
  *   historyApiUrl: string,
  *   refreshIntervalMs: number,
@@ -17,8 +18,10 @@
  * }}
  */
 export const CONFIG = {
-  /** URL reálné stanice s JSON čtením; null ⇒ démonstrace z demoDataUrl. */
-  endpointUrl: null,
+  /** Identifikátor této stanice (musí souhlasit s Home Assistant/ESPHome). */
+  stationId: 'weather-station-01',
+  /** URL API s posledním měřením; null ⇒ demonstrační JSON data. */
+  endpointUrl: '/api/latest?station_id=weather-station-01',
   /** Ukázková data pro zobrazení šablony (raw JSON stejného formátu). */
   demoDataUrl: './data/demo-reading.json',
   /** Sdílené API serveru; při odděleném hostingu použij reverse proxy. */

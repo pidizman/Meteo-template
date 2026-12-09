@@ -1,0 +1,25 @@
+# Ukázka části konfigurace ESPHome. Doplň vlastní entity a síťové údaje.
+substitutions:
+  weather_api_url: "https://weather.example.com/api/ingest"
+  station_id: "weather-station-01"
+
+http_request:
+  useragent: esphome-weather-station
+  timeout: 5s
+  verify_ssl: true
+
+# Předpokládá, že senzory mají ID outdoor_temperature, outdoor_humidity
+# a outdoor_pressure. Pokud čidlo ještě nemáš, pošli místo hodnoty null.
+interval:
+  - interval: 60min
+    then:
+      - http_request.post:
+          url: ${weather_api_url}
+          request_headers:
+            Content-Type: application/json
+            Authorization: !secret weather_api_authorization
+          json: |-
+            root["station_id"] = "${station_id}";
+            root["temperature_c"] = id(outdoor_temperature).state;
+            root["humidity_pct"] = id(outdoor_humidity).state;
+            root["pressure_hpa"] = id(outdoor_pressure).state;

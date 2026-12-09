@@ -6,7 +6,7 @@
 
 import { CONFIG } from './config.js';
 import { PLACEHOLDER, formatObservedAt, formatValue } from './formatters.js';
-import { getHourlyReadings, saveReading } from './history-store.js';
+import { getHourlyReadings } from './history-store.js';
 import { metricIconSvg } from './icons.js';
 import { DemoProvider } from './providers/demo-provider.js';
 import { StationProvider } from './providers/station-provider.js';
@@ -44,7 +44,7 @@ const CHART = Object.freeze({ width: 720, height: 320, left: 68, right: 20, top:
 
 /** Hodinové vzorky načtené ze sdíleného API pro aktivní stanici. */
 let hourlyReadings = [];
-let activeStationId = 'default';
+let activeStationId = CONFIG.stationId;
 let historyError = false;
 
 /**
@@ -281,31 +281,25 @@ function svgElement(name, attributes, text = '') {
   return element;
 }
 
-/** Načte aktuální měření a synchronizuje ho se sdíleným serverem. */
+/** Načte aktuální měření i historii; chyba jedné části neblokuje druhou. */
 async function refresh(provider) {
   try {
     const reading = await provider.fetchReading();
-    const stationId = reading.stationId || 'default';
-    if (stationId !== activeStationId) {
-      hourlyReadings = [];
-      historyError = false;
-    }
-    activeStationId = stationId;
+    activeStationId = reading.stationId || CONFIG.stationId;
     renderReading(reading);
-
-    try {
-      await saveReading(reading, CONFIG.historyApiUrl);
-      hourlyReadings = await getHourlyReadings(activeStationId, CONFIG.historyApiUrl);
-      historyError = false;
-    } catch (error) {
-      historyError = true;
-      console.warn('[pocasi] Synchronizace historie selhala:', error);
-    }
-    renderHistoryRanges();
   } catch (error) {
-    console.warn('[pocasi] Načtení selhalo:', error);
+    console.warn('[pocasi] Načtení aktuálních hodnot selhalo:', error);
     renderStatus('error');
   }
+
+  try {
+    hourlyReadings = await getHourlyReadings(activeStationId, CONFIG.historyApiUrl);
+    historyError = false;
+  } catch (error) {
+    historyError = true;
+    console.warn('[pocasi] Načtení historie selhalo:', error);
+  }
+  renderHistoryRanges();
 }
 
 /** Sestaví providera podle konfigurace. */

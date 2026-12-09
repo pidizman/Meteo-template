@@ -1,34 +1,4 @@
-/**
- * Klient pro sdílené API hodinové historie.
- * Data se ukládají do centrální SQLite databáze na serveru aplikace.
- *
- * @module history-store
- */
-
-/**
- * Odešle aktuální měření na server. Server uchovává nejvýše jeden vzorek
- * pro stanici a hodinu.
- *
- * @param {import('./providers/weather-provider.js').WeatherReading} reading
- * @param {string} endpointUrl adresa endpointu `/api/readings`
- * @returns {Promise<void>}
- */
-export async function saveReading(reading, endpointUrl) {
-  const response = await fetch(endpointUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    cache: 'no-store',
-    body: JSON.stringify({
-      stationId: reading.stationId,
-      temperatureC: reading.temperatureC,
-      humidityPct: reading.humidityPct,
-      pressureHpa: reading.pressureHpa,
-    }),
-  });
-  if (!response.ok) {
-    throw new Error(`Uložení historie selhalo (HTTP ${response.status}).`);
-  }
-}
+/** Klient pro čtení sdílené hodinové historie z backendu. */
 
 /**
  * Načte hodinové vzorky konkrétní stanice ze serveru.
