@@ -16,6 +16,9 @@ Každý požadavek vyžaduje Bearer token. API uloží aktuální hodnoty do tab
 posledního měření a současně udržuje nejvýše jeden historický vzorek za hodinu
 pro dané `station_id`. Historie se nemaže po 24 hodinách; dashboard si pro graf
 vyžádá posledních 24 hodin. To znamená přibližně 8 760 řádků na stanici a rok.
+Na desktopu graf zobrazuje 24 hodin, na mobilu 6 hodin kvůli čitelnosti os; min/max
+se v obou případech počítají za 24 hodin. Klepnutím na bod se zobrazí čas uložení
+včetně sekund a přesná uložená hodnota.
 
 ## Lokální spuštění
 

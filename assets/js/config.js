@@ -31,5 +31,5 @@ export const CONFIG = {
   /** Maximální doba čekání na odpověď (ms). */
   requestTimeoutMs: 5_000,
   /** Název stanice zobrazený v horní liště. */
-  stationName: 'Moje meteostanice',
+  stationName: 'Počasí Město Libavá',
 };

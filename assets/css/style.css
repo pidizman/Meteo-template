@@ -478,6 +478,22 @@ h1 {
   display: none;
 }
 
+.history-chart-tooltip {
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-chart-tooltip[hidden] {
+  display: none;
+}
+
 .history-chart[data-metric="temperature"] {
   color: #b07a12;
 }
@@ -519,19 +535,20 @@ h1 {
   fill: var(--color-bg-mid);
   stroke: currentColor;
   stroke-width: 3;
+  cursor: pointer;
+  transition: r var(--transition-fast), stroke-width var(--transition-fast);
+}
+
+.chart-point:hover,
+.chart-point:focus-visible {
+  stroke-width: 5;
+  outline: none;
 }
 
 .history-chart-empty {
   padding: var(--space-2xl) var(--space-md);
   color: var(--color-text-muted);
   text-align: center;
-}
-
-.history-dialog__footnote {
-  margin-top: var(--space-md);
-  color: var(--color-text-faint);
-  font-size: var(--text-xs);
-  line-height: 1.6;
 }
 
 /* Stav: data nejsou k dispozici — hodnotu (pomlčku) ztlumit,
@@ -558,6 +575,25 @@ h1 {
   background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--text-sm);
+}
+
+@media (max-width: 560px) {
+  .history-dialog {
+    width: calc(100vw - 1rem);
+    max-height: 94dvh;
+  }
+
+  .history-dialog__surface {
+    padding: var(--space-md);
+  }
+
+  .chart-axis-label {
+    font-size: 17px;
+  }
+
+  .chart-line {
+    stroke-width: 4;
+  }
 }
 
 /* -------------------------------------------------------------

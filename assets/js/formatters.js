@@ -13,6 +13,9 @@ const DAY_MS = 86_400_000;
 
 /** Cache: počet číslic → formátovač, ať netvoříme instance znovu a znovu. */
 const numberFormatters = new Map();
+const exactNumberFormatter = new Intl.NumberFormat('cs-CZ', {
+  maximumFractionDigits: 10,
+});
 
 /** Formátovač času „14:32“. */
 const timeFormatter = new Intl.DateTimeFormat('cs-CZ', {
@@ -46,6 +49,19 @@ export function formatValue(value, digits = 0) {
     numberFormatters.set(digits, formatter);
   }
   return formatter.format(value);
+}
+
+/**
+ * Formátuje přesnou uloženou hodnotu bez zaokrouhlení na rozlišení karty.
+ *
+ * @param {?number} value
+ * @returns {string}
+ */
+export function formatExactValue(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return PLACEHOLDER;
+  }
+  return exactNumberFormatter.format(value);
 }
 
 /**

@@ -5,7 +5,7 @@
  */
 
 import { CONFIG } from './config.js';
-import { PLACEHOLDER, formatObservedAt, formatValue } from './formatters.js';
+import { PLACEHOLDER, formatExactValue, formatObservedAt, formatValue } from './formatters.js';
 import { getHourlyReadings } from './history-store.js';
 import { metricIconSvg } from './icons.js';
 import { DemoProvider } from './providers/demo-provider.js';
@@ -40,7 +40,18 @@ const UNAVAILABLE_CLASS = 'metric-card--unavailable';
 const NO_DATA_NOTE = 'Čidlo zatím neposílá data';
 const LOAD_ERROR_NOTE = 'Načtení se nezdařilo';
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const CHART = Object.freeze({ width: 720, height: 320, left: 68, right: 20, top: 24, bottom: 52 });
+const CHART_DESKTOP = Object.freeze({
+  width: 720, height: 320, left: 68, right: 20, top: 24, bottom: 52,
+  rangeHours: 24, xIntervals: 4, pointRadius: 5,
+});
+const CHART_MOBILE = Object.freeze({
+  width: 360, height: 320, left: 86, right: 12, top: 24, bottom: 58,
+  rangeHours: 6, xIntervals: 2, pointRadius: 8,
+});
+const EXACT_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat('cs-CZ', {
+  day: '2-digit', month: '2-digit', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+});
 
 /** Hodinové vzorky načtené ze sdíleného API pro aktivní stanici. */
 let hourlyReadings = [];
@@ -182,35 +193,47 @@ function openHistory(metricId) {
   }
 
   const history = historyFor(metric.id);
+  const chartSpec = getChartSpec();
+  const now = Date.now();
+  const graphCutoff = now - chartSpec.rangeHours * 60 * 60 * 1000;
+  const graphHistory = history.filter((point) => point.at >= graphCutoff);
   const title = document.getElementById('history-title');
   const summary = document.getElementById('history-summary');
   const empty = document.getElementById('history-empty');
   const chart = document.getElementById('history-chart');
   const plot = document.getElementById('history-chart-content');
-  if (!title || !summary || !empty || !chart || !plot) {
+  const tooltip = document.getElementById('chart-point-tooltip');
+  if (!title || !summary || !empty || !chart || !plot || !tooltip) {
     return;
   }
 
-  title.textContent = `${metric.label} za posledních 24 hodin`;
+  title.textContent = `${metric.label} · graf za ${chartSpec.rangeHours} h`;
   document.getElementById('chart-title').textContent = title.textContent;
   document.getElementById('chart-description').textContent =
-    `Hodinový průběh veličiny ${metric.label.toLowerCase()} za posledních 24 hodin.`;
+    `Graf zobrazuje hodinové vzorky za ${chartSpec.rangeHours} hodin. Minimum a maximum počítáme za 24 hodin.`;
   chart.dataset.metric = metric.id;
+  chart.dataset.rangeHours = String(chartSpec.rangeHours);
+  chart.setAttribute('viewBox', `0 0 ${chartSpec.width} ${chartSpec.height}`);
   plot.replaceChildren();
+  tooltip.hidden = true;
+  tooltip.textContent = '';
+
   const stats = history.length > 0
-    ? `Minimum ${formatValue(Math.min(...history.map((point) => point.value)), metric.digits)} ${metric.unit} · maximum ${formatValue(Math.max(...history.map((point) => point.value)), metric.digits)} ${metric.unit} · ${formatHourlyCount(history.length)}`
+    ? `Min/max za 24 h: ${formatValue(Math.min(...history.map((point) => point.value)), metric.digits)} ${metric.unit} · ${formatValue(Math.max(...history.map((point) => point.value)), metric.digits)} ${metric.unit} · ${formatHourlyCount(history.length)}`
     : historyError
       ? 'Historii se nepodařilo načíst ze serveru.'
       : 'Za posledních 24 hodin zatím není uložené žádné měření.';
   summary.textContent = stats;
   empty.textContent = historyError
     ? 'Sdílený server historie není dostupný. Aktuální hodnoty zůstávají zobrazené a aplikace se o synchronizaci pokusí znovu.'
-    : 'Zatím není k dispozici žádná historie. Graf se začne plnit hodinovými záznamy, jakmile server dostane data ze stanice.';
-  empty.classList.toggle('is-hidden', history.length > 0);
-  chart.classList.toggle('is-hidden', history.length === 0);
+    : history.length > 0
+      ? `V posledních ${chartSpec.rangeHours} hodinách nejsou body grafu. Min/max výše stále zahrnuje celé období 24 hodin.`
+      : 'Zatím není k dispozici žádná historie. Graf se začne plnit hodinovými záznamy, jakmile server dostane data ze stanice.';
+  empty.classList.toggle('is-hidden', graphHistory.length > 0);
+  chart.classList.toggle('is-hidden', graphHistory.length === 0);
 
-  if (history.length > 0) {
-    drawChart(plot, history, metric, Date.now());
+  if (graphHistory.length > 0) {
+    drawChart(plot, graphHistory, metric, now, chartSpec, tooltip);
   }
   dialog.showModal();
 }
@@ -226,18 +249,25 @@ function formatHourlyCount(count) {
   return `${count} hodinových záznamů`;
 }
 
-/** Nakreslí SVG graf s časovou osou posledních 24 hodin. */
-function drawChart(plot, history, metric, now) {
-  const { width, height, left, right, top, bottom } = CHART;
+/** Vybere časové rozmezí a rozměry grafu podle viewportu. */
+function getChartSpec() {
+  return window.matchMedia('(max-width: 560px)').matches ? CHART_MOBILE : CHART_DESKTOP;
+}
+
+/** Nakreslí SVG graf; každý bod je myší i klávesnicí ovladatelný. */
+function drawChart(plot, history, metric, now, spec, tooltip) {
+  const { width, height, left, right, top, bottom, rangeHours, xIntervals, pointRadius } = spec;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
+  const rangeMs = rangeHours * 60 * 60 * 1000;
+  const rangeStart = now - rangeMs;
   const values = history.map((point) => point.value);
   const dataMin = Math.min(...values);
   const dataMax = Math.max(...values);
   const padding = dataMin === dataMax ? Math.max(Math.abs(dataMin) * 0.04, 1) : (dataMax - dataMin) * 0.16;
   const min = dataMin - padding;
   const max = dataMax + padding;
-  const x = (at) => left + ((at - (now - 24 * 60 * 60 * 1000)) / (24 * 60 * 60 * 1000)) * plotWidth;
+  const x = (at) => left + ((at - rangeStart) / rangeMs) * plotWidth;
   const y = (value) => top + ((max - value) / (max - min)) * plotHeight;
 
   for (let index = 0; index <= 4; index += 1) {
@@ -246,17 +276,19 @@ function drawChart(plot, history, metric, now) {
     const value = max - fraction * (max - min);
     plot.append(
       svgElement('line', { x1: left, y1: yPosition, x2: width - right, y2: yPosition, class: 'chart-grid-line' }),
-      svgElement('text', { x: left - 12, y: yPosition + 4, 'text-anchor': 'end', class: 'chart-axis-label' }, `${formatValue(value, metric.digits)} ${metric.unit}`),
+      svgElement('text', { x: left - 10, y: yPosition + 5, 'text-anchor': 'end', class: 'chart-axis-label chart-y-axis-label' }, `${formatValue(value, metric.digits)} ${metric.unit}`),
     );
   }
 
   const timeFormatter = new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit' });
-  for (let index = 0; index <= 4; index += 1) {
-    const at = now - 24 * 60 * 60 * 1000 + index * 6 * 60 * 60 * 1000;
-    const xPosition = left + (index / 4) * plotWidth;
+  for (let index = 0; index <= xIntervals; index += 1) {
+    const fraction = index / xIntervals;
+    const at = rangeStart + fraction * rangeMs;
+    const xPosition = left + fraction * plotWidth;
+    const anchor = index === 0 ? 'start' : index === xIntervals ? 'end' : 'middle';
     plot.append(
       svgElement('line', { x1: xPosition, y1: top, x2: xPosition, y2: height - bottom, class: 'chart-grid-line chart-grid-line--vertical' }),
-      svgElement('text', { x: xPosition, y: height - 20, 'text-anchor': index === 0 ? 'start' : index === 4 ? 'end' : 'middle', class: 'chart-axis-label' }, timeFormatter.format(new Date(at))),
+      svgElement('text', { x: xPosition, y: height - 18, 'text-anchor': anchor, class: 'chart-axis-label chart-x-axis-label' }, timeFormatter.format(new Date(at))),
     );
   }
 
@@ -264,9 +296,33 @@ function drawChart(plot, history, metric, now) {
   if (history.length > 1) {
     plot.append(svgElement('polyline', { points, class: 'chart-line' }));
   }
+
   for (const point of history) {
-    plot.append(svgElement('circle', { cx: x(point.at), cy: y(point.value), r: 4.5, class: 'chart-point' }));
+    const detail = `${EXACT_TIMESTAMP_FORMATTER.format(new Date(point.at))} · ${formatExactValue(point.value)} ${metric.unit}`;
+    const circle = svgElement('circle', {
+      cx: x(point.at),
+      cy: y(point.value),
+      r: pointRadius,
+      class: 'chart-point',
+      role: 'button',
+      tabindex: '0',
+      'aria-label': detail,
+    });
+    circle.addEventListener('click', () => showPointDetails(point, metric, tooltip));
+    circle.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        showPointDetails(point, metric, tooltip);
+      }
+    });
+    plot.append(circle);
   }
+}
+
+/** Ukáže přesný čas uložení a ne zaokrouhlenou hodnotu bodu. */
+function showPointDetails(point, metric, tooltip) {
+  tooltip.textContent = `${EXACT_TIMESTAMP_FORMATTER.format(new Date(point.at))} · ${formatExactValue(point.value)} ${metric.unit}`;
+  tooltip.hidden = false;
 }
 
 /** Vytvoří SVG uzel a případně bezpečně vloží text. */

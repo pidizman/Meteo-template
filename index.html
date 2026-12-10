@@ -87,19 +87,16 @@
       <p class="history-dialog__summary" id="history-summary">Graf se připravuje.</p>
       <div class="history-chart-wrap">
         <svg class="history-chart" id="history-chart" viewBox="0 0 720 320" role="img" aria-labelledby="chart-title chart-description">
-          <title id="chart-title">Graf naměřených hodnot za posledních 24 hodin</title>
+          <title id="chart-title">Graf naměřených hodnot</title>
           <desc id="chart-description">Hodinové vzorky uložené na sdíleném serveru.</desc>
           <g id="history-chart-content"></g>
         </svg>
+        <p class="history-chart-tooltip" id="chart-point-tooltip" role="status" aria-live="polite" hidden></p>
         <p class="history-chart-empty is-hidden" id="history-empty">
           Zatím není k dispozici žádná historie. Graf se začne plnit hodinovými
           záznamy, jakmile server dostane data ze stanice.
         </p>
       </div>
-      <p class="history-dialog__footnote">
-        Server ukládá nejvýše jeden vzorek za hodinu do společné databáze.
-        Historie je dostupná všem zařízením připojeným ke stejné aplikaci.
-      </p>
     </div>
   </dialog>
 

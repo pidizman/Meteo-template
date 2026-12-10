@@ -83,7 +83,7 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
   vestavěné SVG favicon.
 - Stylesheet: `assets/css/style.css`; skript: `<script type="module" src="assets/js/app.js">`.
 - Horní lišta `.app-header` obsahující:
-  - `#station-name` — název stanice (výchozí text „Moje meteostanice"),
+  - `#station-name` — název stanice (výchozí text „Počasí Město Libavá"),
   - `#status-indicator` — stavová tečka, třídy `status--ok | status--stale | status--error`,
   - `<time id="last-updated">` — poslední aktualizace (JS doplní `datetime` i text).
 - `<main>`:
@@ -103,7 +103,9 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
     - Karta je klávesnicí ovladatelná (`role="button"`, `tabindex="0"`) a otevírá `#history-dialog`.
     - Nejsou-li aktuální data, karta má navíc třídu `metric-card--unavailable`.
   - `#history-dialog` — přístupný nativní dialog s SVG grafem a historií ze sdíleného serveru.
-- Žádný footer; stránka ukazuje data, min/max a grafy.
+  - Výběr bodu myší nebo klávesnicí ukáže přesný čas uložení a ne zaokrouhlenou hodnotu.
+- Graf zobrazuje na desktopu 24 h a na mobilu 6 h; min/max zůstávají za 24 h.
+- Žádný footer ani další text pod grafem.
 
 ## Kontrakty JS (ES moduly, bez závislostí)
 
@@ -116,7 +118,7 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
     historyApiUrl: '/api/readings',            // sdílené API serveru
     refreshIntervalMs: 60_000,
     requestTimeoutMs: 5_000,
-    stationName: 'Moje meteostanice',
+    stationName: 'Počasí Město Libavá',
   };
   ```
 - `providers/weather-provider.js`: abstractní třída `WeatherProvider` s metodou
