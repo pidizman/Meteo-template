@@ -587,8 +587,12 @@ h1 {
     padding: var(--space-md);
   }
 
-  .chart-axis-label {
-    font-size: 17px;
+  .chart-y-axis-label {
+    font-size: 16px;
+  }
+
+  .chart-x-axis-label {
+    font-size: 14px;
   }
 
   .chart-line {

@@ -103,8 +103,8 @@ enhancement — bez JS je stránka čitelná), JS pouze plní hodnoty.
     - Karta je klávesnicí ovladatelná (`role="button"`, `tabindex="0"`) a otevírá `#history-dialog`.
     - Nejsou-li aktuální data, karta má navíc třídu `metric-card--unavailable`.
   - `#history-dialog` — přístupný nativní dialog s SVG grafem a historií ze sdíleného serveru.
-  - Výběr bodu myší nebo klávesnicí ukáže přesný čas uložení a ne zaokrouhlenou hodnotu.
-- Graf zobrazuje na desktopu 24 h a na mobilu 6 h; min/max zůstávají za 24 h.
+  - Výběr bodu myší nebo klávesnicí ukáže přesný čas uložení a hodnotu na 2 desetinná místa.
+- Graf zahrnuje dostupných 24 h na desktopu i mobilu, s 4 časovými popisky a 4 svislými čarami; teplotní osa na mobilu používá při menším rozsahu 0,5 °C.
 - Žádný footer ani další text pod grafem.
 
 ## Kontrakty JS (ES moduly, bez závislostí)
